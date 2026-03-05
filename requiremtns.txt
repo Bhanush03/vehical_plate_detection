@@ -1,0 +1,11 @@
+Flask==3.0.3  # Or latest 3.x
+Flask-SQLAlchemy==3.1.1
+Flask-Login==0.6.3
+opencv-python==4.10.0.84  # Latest with good support
+easyocr==1.7.2  # Latest
+ultralytics==8.3.12  # Latest YOLO
+Pillow>=11.0.0  # Critical: Use 11+ for Python 3.13 wheels
+numpy>=1.26.0  # Newer; avoid old pins
+python-dotenv==1.0.1
+Werkzeug==3.0.4
+flask-cors

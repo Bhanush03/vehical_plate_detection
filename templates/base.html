@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}License Plate Recognition System{% endblock %}</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom Styles -->
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --primary-dark: #1d4ed8;
+            --secondary-color: #64748b;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+        }
+
+        .nav-link {
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .nav-link.active {
+            color: white;
+            font-weight: 500;
+        }
+
+        .nav-link.active::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background-color: white;
+            border-radius: 1px;
+        }
+
+        .nav-link:hover:not(.active) {
+            opacity: 0.8;
+            transform: translateY(-1px);
+        }
+
+        .card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border: 1px solid #e5e7eb;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        .btn {
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary-color), var(--primary-dark));
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+
+        .alert {
+            animation: slideDown 0.3s ease;
+            border-left-width: 4px;
+        }
+
+        .alert-success {
+            border-left-color: var(--success-color);
+            background-color: rgba(16, 185, 129, 0.1);
+        }
+
+        .alert-warning {
+            border-left-color: var(--warning-color);
+            background-color: rgba(245, 158, 11, 0.1);
+        }
+
+        .alert-danger {
+            border-left-color: var(--danger-color);
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+
+        .alert-info {
+            border-left-color: var(--primary-color);
+            background-color: rgba(37, 99, 235, 0.1);
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        .table-container table {
+            min-width: 768px;
+        }
+
+        .stat-card {
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .mobile-menu {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .mobile-menu.open {
+            max-height: 300px;
+        }
+
+        .dropdown {
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-10px);
+            transition: all 0.3s ease;
+        }
+
+        .dropdown.open {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a1a1a1;
+        }
+    </style>
+    
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col">
+    <!-- Navigation -->
+    <nav class="bg-gradient-to-r from-blue-600 to-blue-800 text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo -->
+                <div class="flex items-center space-x-3">
+                    <div class="bg-white p-2 rounded-lg">
+                        <i class="fas fa-car text-blue-600 text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold">LPR System</h1>
+                        <p class="text-xs text-blue-200">Real-time Recognition</p>
+                    </div>
+                </div>
+                
+                <!-- Desktop Navigation -->
+                <div class="hidden md:flex space-x-1">
+                    <a href="{{ url_for('dashboard') }}" class="nav-link px-4 py-2 rounded-lg {% if request.endpoint == 'dashboard' %}active bg-blue-700/30{% endif %}">
+                        <i class="fas fa-chart-line mr-2"></i>Dashboard
+                    </a>
+                    <a href="{{ url_for('upload') }}" class="nav-link px-4 py-2 rounded-lg {% if request.endpoint == 'upload' %}active bg-blue-700/30{% endif %}">
+                        <i class="fas fa-cloud-upload-alt mr-2"></i>Upload
+                    </a>
+                    <a href="{{ url_for('database') }}" class="nav-link px-4 py-2 rounded-lg {% if request.endpoint == 'database' %}active bg-blue-700/30{% endif %}">
+                        <i class="fas fa-database mr-2"></i>Database
+                    </a>
+                   <a href="{{ url_for('unknown_vehicles') }}"
+   class="nav-link px-4 py-2 rounded-lg {% if request.endpoint == 'unknown_vehicles' %}active bg-blue-700/30{% endif %}">
+    <i class="fas fa-search mr-2"></i>Search
+</a>
+                    
+                </div>
+                
+                <!-- User Profile Dropdown -->
+                <div class="relative" id="user-dropdown">
+                    <button class="flex items-center space-x-3 focus:outline-none" id="user-menu-button">
+                        <div class="text-right hidden md:block">
+                            <p class="font-medium text-sm">Admin User</p>
+                            <p class="text-xs text-blue-200">Administrator</p>
+                        </div>
+                        <div class="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center border-2 border-white">
+                            <i class="fas fa-user text-sm"></i>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs"></i>
+                    </button>
+                    
+                    <div class="dropdown absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-xl py-1 z-50 border border-gray-200"
+                         id="user-menu">
+                        
+                    </div>
+                </div>
+
+                <!-- Mobile menu button -->
+                <button class="md:hidden p-2 rounded-lg hover:bg-blue-700/30" id="mobile-menu-button">
+                    <i class="fas fa-bars text-xl"></i>
+                </button>
+            </div>
+            
+            <!-- Mobile Navigation -->
+            <div class="mobile-menu md:hidden bg-blue-700/10 backdrop-blur-sm" id="mobile-menu">
+                <div class="px-2 pt-2 pb-3 space-y-1">
+                    <a href="{{ url_for('dashboard') }}" class="block px-3 py-3 rounded-lg {% if request.endpoint == 'dashboard' %}bg-blue-700/30{% else %}hover:bg-blue-700/20{% endif %}">
+                        <i class="fas fa-chart-line mr-3"></i>Dashboard
+                    </a>
+                    <a href="{{ url_for('upload') }}" class="block px-3 py-3 rounded-lg {% if request.endpoint == 'upload' %}bg-blue-700/30{% else %}hover:bg-blue-700/20{% endif %}">
+                        <i class="fas fa-cloud-upload-alt mr-3"></i>Upload
+                    </a>
+                    <a href="{{ url_for('database') }}" class="block px-3 py-3 rounded-lg {% if request.endpoint == 'database' %}bg-blue-700/30{% else %}hover:bg-blue-700/20{% endif %}">
+                        <i class="fas fa-database mr-3"></i>Database
+                    </a>
+                    <a href="{{ url_for('unknown_vehicles') }}"
+   class="block px-3 py-3 rounded-lg {% if request.endpoint == 'unknown_vehicles' %}bg-blue-700/30{% else %}hover:bg-blue-700/20{% endif %}">
+    <i class="fas fa-search mr-3"></i>Search
+</a>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="container mx-auto px-4 mt-4">
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} p-4 rounded-lg mb-3 shadow-md flex items-start">
+                        <div class="flex-shrink-0">
+                            {% if category == 'success' %}
+                                <i class="fas fa-check-circle text-green-500 text-lg mr-3"></i>
+                            {% elif category == 'warning' %}
+                                <i class="fas fa-exclamation-triangle text-yellow-500 text-lg mr-3"></i>
+                            {% elif category == 'danger' %}
+                                <i class="fas fa-times-circle text-red-500 text-lg mr-3"></i>
+                            {% else %}
+                                <i class="fas fa-info-circle text-blue-500 text-lg mr-3"></i>
+                            {% endif %}
+                        </div>
+                        <div class="flex-grow">
+                            <p class="font-medium">{{ message }}</p>
+                        </div>
+                        <button class="flex-shrink-0 ml-4 text-gray-500 hover:text-gray-700" onclick="this.parentElement.remove()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-6 flex-grow">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-8 mt-8">
+        <div class="container mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div>
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="bg-blue-500 p-2 rounded-lg">
+                            <i class="fas fa-car text-white"></i>
+                        </div>
+                        <h3 class="text-lg font-bold">LPR System</h3>
+                    </div>
+                    <p class="text-gray-400 mb-4">
+                        Advanced vehicle monitoring and license plate recognition system with real-time processing capabilities.
+                    </p>
+                    <div class="flex space-x-4">
+                        <a href="#" class="text-gray-400 hover:text-white transition">
+                            <i class="fab fa-github text-lg"></i>
+                        </a>
+                        <a href="#" class="text-gray-400 hover:text-white transition">
+                            <i class="fab fa-twitter text-lg"></i>
+                        </a>
+                        <a href="#" class="text-gray-400 hover:text-white transition">
+                            <i class="fab fa-linkedin text-lg"></i>
+                        </a>
+                    </div>
+                </div>
+                
+                <div>
+                    <h4 class="font-bold mb-4 text-lg">Quick Links</h4>
+                    <ul class="space-y-2">
+                        <li><a href="{{ url_for('dashboard') }}" class="text-gray-400 hover:text-white transition flex items-center">
+                            <i class="fas fa-chevron-right text-xs mr-2"></i> Dashboard
+                        </a></li>
+                        <li><a href="{{ url_for('upload') }}" class="text-gray-400 hover:text-white transition flex items-center">
+                            <i class="fas fa-chevron-right text-xs mr-2"></i> Upload Images
+                        </a></li>
+                        <li><a href="{{ url_for('database') }}" class="text-gray-400 hover:text-white transition flex items-center">
+                            <i class="fas fa-chevron-right text-xs mr-2"></i> Database
+                        </a></li>
+                        <li><a href="{{ url_for('search') }}" class="text-gray-400 hover:text-white transition flex items-center">
+                            <i class="fas fa-chevron-right text-xs mr-2"></i> Search Records
+                        </a></li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h4 class="font-bold mb-4 text-lg">Contact Info</h4>
+                    <ul class="space-y-3">
+                        <li class="flex items-start">
+                            <i class="fas fa-envelope text-gray-400 mr-3 mt-1"></i>
+                            <span class="text-gray-400">support@lprsystem.com</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-phone text-gray-400 mr-3 mt-1"></i>
+                            <span class="text-gray-400">+1 (555) 123-4567</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fas fa-map-marker-alt text-gray-400 mr-3 mt-1"></i>
+                            <span class="text-gray-400">123 Security Street, Tech City</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            
+            <div class="border-t border-gray-700 mt-8 pt-6 text-center">
+                <p class="text-gray-500 text-sm">
+                    © 2026 License Plate Recognition System. All rights reserved.
+                    <span class="block md:inline mt-1 md:mt-0">v2.1.0 • Last updated: January 2026</span>
+                </p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript -->
+    <script>
+        // Mobile menu toggle
+        const mobileMenuButton = document.getElementById('mobile-menu-button');
+        const mobileMenu = document.getElementById('mobile-menu');
+        
+        if (mobileMenuButton && mobileMenu) {
+            mobileMenuButton.addEventListener('click', () => {
+                mobileMenu.classList.toggle('open');
+                const icon = mobileMenuButton.querySelector('i');
+                if (mobileMenu.classList.contains('open')) {
+                    icon.classList.remove('fa-bars');
+                    icon.classList.add('fa-times');
+                } else {
+                    icon.classList.remove('fa-times');
+                    icon.classList.add('fa-bars');
+                }
+            });
+        }
+
+        // User dropdown toggle
+        const userMenuButton = document.getElementById('user-menu-button');
+        const userMenu = document.getElementById('user-menu');
+        
+        if (userMenuButton && userMenu) {
+            userMenuButton.addEventListener('click', (e) => {
+                e.stopPropagation();
+                userMenu.classList.toggle('open');
+            });
+
+            // Close dropdown when clicking outside
+            document.addEventListener('click', (e) => {
+                if (!userMenu.contains(e.target) && !userMenuButton.contains(e.target)) {
+                    userMenu.classList.remove('open');
+                }
+            });
+        }
+
+        // Auto-close flash messages after 5 seconds
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                const alerts = document.querySelectorAll('.alert');
+                alerts.forEach(alert => {
+                    alert.style.opacity = '0';
+                    alert.style.transform = 'translateY(-10px)';
+                    setTimeout(() => alert.remove(), 300);
+                });
+            }, 5000);
+
+            // Add active class to current page in mobile menu
+            const currentPath = window.location.pathname;
+            const mobileLinks = document.querySelectorAll('#mobile-menu a');
+            mobileLinks.forEach(link => {
+                if (link.getAttribute('href') === currentPath) {
+                    link.classList.add('bg-blue-700/30');
+                }
+            });
+        });
+
+        // Loading state for buttons
+        document.addEventListener('click', (e) => {
+            if (e.target.matches('.btn-loading') || e.target.closest('.btn-loading')) {
+                const btn = e.target.matches('.btn-loading') ? e.target : e.target.closest('.btn-loading');
+                const originalContent = btn.innerHTML;
+                btn.innerHTML = '<span class="loading mr-2"></span> Processing...';
+                btn.disabled = true;
+                
+                // Revert after 3 seconds (for demo purposes)
+                setTimeout(() => {
+                    btn.innerHTML = originalContent;
+                    btn.disabled = false;
+                }, 3000);
+            }
+        });
+
+        // Theme toggle (optional)
+        function toggleTheme() {
+            const html = document.documentElement;
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        // Check for saved theme preference
+        if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

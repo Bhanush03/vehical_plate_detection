@@ -1,0 +1,498 @@
+{% extends "base.html" %}
+
+{% block title %}Search Plates - LPR System{% endblock %}
+
+{% block content %}
+<div x-data="searchData()" x-init="init()">
+    <div class="mb-8">
+        <h2 class="text-2xl font-bold mb-2">Search License Plates</h2>
+        <p class="text-gray-600">Find vehicles and view detailed information</p>
+    </div>
+
+    <!-- Search Box -->
+    <div class="bg-white rounded-xl shadow-lg p-6 mb-8">
+        <div class="flex flex-col md:flex-row gap-4 mb-6">
+            <div class="flex-1">
+                <div class="relative">
+                    <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                    <input type="text" x-model="searchQuery" @input.debounce.500ms="performSearch" 
+                           placeholder="Enter plate number (e.g., AB-12-CD-1234)..." 
+                           class="w-full pl-10 pr-4 py-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <p class="text-sm text-gray-500 mt-2">
+                    <i class="fas fa-lightbulb mr-1"></i> Tip: You can search partial plate numbers
+                </p>
+            </div>
+            <div class="flex space-x-2">
+                <button @click="clearSearch()" class="px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300">
+                    <i class="fas fa-times mr-2"></i> Clear
+                </button>
+                <button @click="performAdvancedSearch()" class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                    <i class="fas fa-filter mr-2"></i> Advanced Search
+                </button>
+            </div>
+        </div>
+
+        <!-- Search Filters -->
+        <div id="advancedFilters" class="hidden border-t pt-6">
+            <h3 class="text-lg font-bold mb-4">Advanced Filters</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Date Range</label>
+                    <div class="space-y-2">
+                        <input type="date" x-model="dateFrom" class="w-full border rounded-lg p-2">
+                        <input type="date" x-model="dateTo" class="w-full border rounded-lg p-2">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Confidence</label>
+                    <div class="space-y-2">
+                        <div class="flex items-center">
+                            <input type="range" x-model="minConfidence" min="0" max="1" step="0.1" class="w-full">
+                            <span class="ml-2 text-sm" x-text="(minConfidence * 100).toFixed(0) + '%'"></span>
+                        </div>
+                        <p class="text-xs text-gray-500">Minimum confidence: <span x-text="(minConfidence * 100).toFixed(0) + '%'"></span></p>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Vehicle Type</label>
+                    <select x-model="vehicleType" class="w-full border rounded-lg p-2">
+                        <option value="">All Types</option>
+                        <option value="Car">Car</option>
+                        <option value="Truck">Truck</option>
+                        <option value="Motorcycle">Motorcycle</option>
+                        <option value="Bus">Bus</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 mt-2">
+    <input type="checkbox" x-model="unknownOnly" id="unknownOnly">
+    <label for="unknownOnly" class="text-sm text-gray-700">
+        Show only unknown vehicles
+    </label>
+</div>
+
+            <div class="mt-4 flex justify-end">
+                <button @click="applyFilters()" class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                    Apply Filters
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search Results -->
+    <div x-show="searchResults.length > 0 || isLoading" class="space-y-6">
+        <!-- Results Header -->
+        <div class="flex justify-between items-center">
+            <div>
+                <h3 class="text-lg font-bold">Search Results</h3>
+                <p class="text-gray-600" x-text="searchResults.length + ' vehicles found'"></p>
+            </div>
+            <div class="flex space-x-2">
+                <button @click="exportSearchResults()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                    <i class="fas fa-download mr-2"></i> Export Results
+                </button>
+                <button @click="showAllInMap()" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700">
+                    <i class="fas fa-map-marker-alt mr-2"></i> View on Map
+                </button>
+            </div>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div x-show="isLoading" class="text-center py-12">
+            <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
+            <p class="text-gray-600">Searching...</p>
+        </div>
+
+        <!-- Results Grid -->
+        <div x-show="!isLoading && searchResults.length > 0" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <template x-for="result in searchResults" :key="result.id">
+                <div class="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+                    <!-- Result Header -->
+                    <div class="bg-gradient-to-r from-blue-500 to-blue-600 text-white p-6">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h4 class="text-xl font-bold" x-text="result.plate_number"></h4>
+                                <p class="text-blue-100" x-text="result.vehicle_type || 'Vehicle'"></p>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-2xl font-bold" x-text="(result.confidence * 100).toFixed(1) + '%'"></div>
+                                <div class="text-sm text-blue-200">Confidence</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Result Details -->
+                    <div class="p-6">
+                        <div class="grid grid-cols-2 gap-4 mb-6">
+                            <div>
+                                <p class="text-sm text-gray-500">Last Detected</p>
+                                <p class="font-medium" x-text="formatDate(result.timestamp)"></p>
+                            </div>
+                            <div>
+                                <p class="text-sm text-gray-500">Status</p>
+                                <span class="inline-block px-3 py-1 text-xs rounded-full" 
+                                      :class="result.is_known ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'">
+                                    <i class="fas" :class="result.is_known ? 'fa-check-circle' : 'fa-question-circle'"></i>
+                                    <span x-text="result.is_known ? 'Known' : 'Unknown'"></span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Owner Info if Known -->
+                        <div x-show="result.is_known && result.owner_info" class="mb-6 p-4 bg-blue-50 rounded-lg">
+                            <h5 class="font-bold mb-2 text-blue-800">Owner Information</h5>
+                            <div class="grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <span class="text-gray-600">Name:</span>
+                                    <span class="font-medium ml-2" x-text="result.owner_info.owner_name"></span>
+                                </div>
+                                <div>
+                                    <span class="text-gray-600">Phone:</span>
+                                    <span class="font-medium ml-2" x-text="result.owner_info.phone || 'N/A'"></span>
+                                </div>
+                                <div>
+                                    <span class="text-gray-600">Vehicle:</span>
+                                    <span class="font-medium ml-2" x-text="(result.owner_info.vehicle_make || '') + ' ' + (result.owner_info.vehicle_model || '')"></span>
+                                </div>
+                                <div>
+                                    <span class="text-gray-600">Status:</span>
+                                    <span class="font-medium ml-2" x-text="result.owner_info.status || 'N/A'"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Detection Image -->
+                        <div x-show="result.image_path" class="mb-6">
+                            <p class="text-sm text-gray-500 mb-2">Detection Image</p>
+                            <div class="border rounded-lg overflow-hidden">
+                                <img :src="'/' + result.image_path" :alt="result.plate_number" 
+                                     class="w-full h-48 object-cover cursor-pointer hover:opacity-90"
+                                     @click="openImageModal(result.image_path)">
+                            </div>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="flex justify-between pt-4 border-t">
+                            <button @click="showVehicleDetails(result.plate_number)" 
+                                    class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                                <i class="fas fa-info-circle mr-2"></i> View Details
+                            </button>
+                            <div class="space-x-2">
+                                <button @click="saveDetection(result)" 
+                                        class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                                    <i class="fas fa-save mr-2"></i> Save
+                                </button>
+                                <button @click="addToDatabase(result)" x-show="!result.is_known"
+                                        class="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700">
+                                    <i class="fas fa-plus mr-2"></i> Add to DB
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- No Results -->
+        <div x-show="!isLoading && searchResults.length === 0 && searchQuery" 
+             class="text-center py-12 bg-white rounded-xl shadow">
+            <i class="fas fa-search text-4xl text-gray-400 mb-4"></i>
+            <h4 class="text-lg font-bold mb-2">No vehicles found</h4>
+            <p class="text-gray-600">Try a different search term or adjust your filters</p>
+        </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div x-show="!searchQuery && !isLoading" class="mt-8">
+        <div class="bg-white rounded-xl shadow-lg p-6">
+            <h3 class="text-lg font-bold mb-4">Quick Search Tips</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="text-center p-4 border rounded-lg hover:bg-blue-50 cursor-pointer" 
+                     @click="quickSearch('today')">
+                    <i class="fas fa-calendar-day text-3xl text-blue-600 mb-3"></i>
+                    <h4 class="font-bold">Today's Detections</h4>
+                    <p class="text-sm text-gray-600">View vehicles detected today</p>
+                </div>
+                <div class="text-center p-4 border rounded-lg hover:bg-green-50 cursor-pointer" 
+                     @click="quickSearch('unknown')">
+                    <i class="fas fa-question-circle text-3xl text-green-600 mb-3"></i>
+                    <h4 class="font-bold">Unknown Vehicles</h4>
+                    <p class="text-sm text-gray-600">Vehicles not in database</p>
+                </div>
+                <div class="text-center p-4 border rounded-lg hover:bg-purple-50 cursor-pointer" 
+                     @click="quickSearch('high_confidence')">
+                    <i class="fas fa-chart-line text-3xl text-purple-600 mb-3"></i>
+                    <h4 class="font-bold">High Confidence</h4>
+                    <p class="text-sm text-gray-600">Detections with >90% confidence</p>
+                </div>
+            </div>
+
+            <!-- Recent Searches -->
+            <div class="mt-8">
+                <h4 class="font-bold mb-3">Recent Searches</h4>
+                <div class="space-y-2">
+                    <template x-for="(search, index) in recentSearches.slice(0, 5)" :key="index">
+                        <div class="flex justify-between items-center p-3 border rounded-lg hover:bg-gray-50">
+                            <div>
+                                <p class="font-medium" x-text="search.query"></p>
+                                <p class="text-sm text-gray-500" x-text="search.timestamp"></p>
+                            </div>
+                            <button @click="recentSearch(search.query)" class="text-blue-600 hover:text-blue-800">
+                                <i class="fas fa-redo"></i>
+                            </button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Image Modal -->
+<div id="imageModal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 z-50 hidden">
+    <div class="relative max-w-4xl w-full max-h-[90vh]">
+        <button onclick="closeImageModal()" 
+                class="absolute top-4 right-4 bg-black bg-opacity-50 text-white p-2 rounded-full hover:bg-opacity-70">
+            <i class="fas fa-times"></i>
+        </button>
+        <img id="modalImage" src="" alt="" class="w-full h-auto rounded-lg">
+    </div>
+</div>
+
+<script>
+function searchData() {
+    return {
+        searchQuery: '',
+        searchResults: [],
+        isLoading: false,
+        dateFrom: '',
+        dateTo: '',
+        minConfidence: 0.3,
+        vehicleType: '',
+unknownOnly: false,
+
+        recentSearches: [],
+        currentImage: null,
+        
+        async init() {
+            this.loadRecentSearches();
+            
+            // Check for URL search parameter
+            const urlParams = new URLSearchParams(window.location.search);
+            const query = urlParams.get('q');
+            if (query) {
+                this.searchQuery = query;
+                await this.performSearch();
+            }
+        },
+        
+        async performSearch() {
+            if (!this.searchQuery.trim()) {
+                this.searchResults = [];
+                return;
+            }
+            
+            this.isLoading = true;
+            
+            try {
+                // Build query parameters
+                const params = new URLSearchParams({
+    q: this.searchQuery,
+    date_from: this.dateFrom,
+    date_to: this.dateTo,
+    min_confidence: this.minConfidence,
+    vehicle_type: this.vehicleType,
+    unknown_only: this.unknownOnly
+});
+
+                
+                const response = await fetch(`/api/search?${params}`);
+                const results = await response.json();
+                
+                this.searchResults = results;
+                this.saveRecentSearch();
+            } catch (error) {
+                console.error('Search error:', error);
+                showToast('Error performing search', 'error');
+            } finally {
+                this.isLoading = false;
+            }
+        },
+        
+        performAdvancedSearch() {
+            const filters = document.getElementById('advancedFilters');
+            if (filters.classList.contains('hidden')) {
+                filters.classList.remove('hidden');
+                filters.classList.add('block');
+            } else {
+                filters.classList.add('hidden');
+                filters.classList.remove('block');
+            }
+        },
+        
+        applyFilters() {
+            this.performSearch();
+        },
+        
+        clearSearch() {
+            this.searchQuery = '';
+            this.searchResults = [];
+            this.dateFrom = '';
+            this.dateTo = '';
+            this.minConfidence = 0.3;
+            this.vehicleType = '';
+            
+            // Hide advanced filters
+            const filters = document.getElementById('advancedFilters');
+            filters.classList.add('hidden');
+        },
+        
+        formatDate(dateString) {
+            if (!dateString) return 'Unknown';
+            const date = new Date(dateString);
+            return date.toLocaleString();
+        },
+        
+        saveRecentSearch() {
+            const search = {
+                query: this.searchQuery,
+                timestamp: new Date().toLocaleString(),
+                results: this.searchResults.length
+            };
+            
+            this.recentSearches.unshift(search);
+            
+            // Keep only last 10 searches
+            if (this.recentSearches.length > 10) {
+                this.recentSearches.pop();
+            }
+            
+            // Save to localStorage
+            localStorage.setItem('lpr_recent_searches', JSON.stringify(this.recentSearches));
+        },
+        
+        loadRecentSearches() {
+            const saved = localStorage.getItem('lpr_recent_searches');
+            if (saved) {
+                this.recentSearches = JSON.parse(saved);
+            }
+        },
+        
+        recentSearch(query) {
+            this.searchQuery = query;
+            this.performSearch();
+        },
+        
+        async quickSearch(type) {
+            this.isLoading = true;
+            
+            try {
+                const response = await fetch(`/api/quick-search/${type}`);
+                const results = await response.json();
+                
+                this.searchResults = results;
+                this.searchQuery = type === 'today' ? 'Today\'s Detections' : 
+                                  type === 'unknown' ? 'Unknown Vehicles' : 
+                                  'High Confidence Detections';
+                
+                this.saveRecentSearch();
+            } catch (error) {
+                console.error('Quick search error:', error);
+            } finally {
+                this.isLoading = false;
+            }
+        },
+        
+        openImageModal(imagePath) {
+            const modal = document.getElementById('imageModal');
+            const img = document.getElementById('modalImage');
+            img.src = '/' + imagePath;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            this.currentImage = imagePath;
+        },
+        
+        async showVehicleDetails(plateNumber) {
+            try {
+                const response = await fetch(`/api/vehicle-info/${plateNumber}`);
+                const vehicleInfo = await response.json();
+                
+                // Use the global showOwnerDetails function from dashboard
+                if (typeof window.showOwnerDetails === 'function') {
+                    window.showOwnerDetails(plateNumber);
+                } else {
+                    // Fallback to alert
+                    alert(`Vehicle: ${plateNumber}\nOwner: ${vehicleInfo.owner_name || 'Unknown'}`);
+                }
+            } catch (error) {
+                console.error('Error loading vehicle details:', error);
+            }
+        },
+        
+        async saveDetection(detection) {
+            try {
+                const response = await fetch('/api/save-detection', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(detection)
+                });
+                
+                if (response.ok) {
+                    showToast('Detection saved successfully', 'success');
+                }
+            } catch (error) {
+                console.error('Error saving detection:', error);
+                showToast('Error saving detection', 'error');
+            }
+        },
+        
+        async addToDatabase(detection) {
+            // Redirect to database page with pre-filled form
+            window.location.href = `/database?add=${detection.plate_number}`;
+        },
+        
+        async exportSearchResults() {
+            try {
+                const params = new URLSearchParams({
+                    q: this.searchQuery,
+                    date_from: this.dateFrom,
+                    date_to: this.dateTo
+                });
+                
+                const response = await fetch(`/api/export/search?${params}`);
+                const blob = await response.blob();
+                
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `search-results-${new Date().toISOString().split('T')[0]}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+                showToast('Results exported successfully', 'success');
+            } catch (error) {
+                console.error('Export error:', error);
+                showToast('Error exporting results', 'error');
+            }
+        },
+        
+        showAllInMap() {
+            showToast('Map view would open here', 'info');
+            // In a real implementation, this would open a map with markers for each detection
+        }
+    };
+}
+
+function closeImageModal() {
+    const modal = document.getElementById('imageModal');
+    modal.classList.remove('flex');
+    modal.classList.add('hidden');
+}
+</script>
+{% endblock %}

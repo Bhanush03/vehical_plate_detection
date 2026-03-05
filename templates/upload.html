@@ -1,0 +1,1889 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Media - LPR System{% endblock %}
+
+{% block extra_css %}
+<style>
+    :root {
+        --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --success-gradient: linear-gradient(135deg, #4CAF50 0%, #2E7D32 100%);
+        --warning-gradient: linear-gradient(135deg, #FF9800 0%, #F57C00 100%);
+    }
+    
+    .upload-card {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        border: 2px solid transparent;
+        background: linear-gradient(white, white) padding-box,
+                    linear-gradient(135deg, #f0f4ff 0%, #f8f7ff 100%) border-box;
+    }
+    
+    .upload-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        border-color: #3b82f6;
+    }
+    
+    .upload-area {
+        transition: all 0.3s ease;
+        background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    }
+    
+    .upload-area.drag-over {
+        background: linear-gradient(135deg, #e0f2fe 0%, #dbeafe 100%);
+        border-color: #3b82f6;
+        transform: scale(1.02);
+    }
+    
+    .upload-area.has-file {
+        background: linear-gradient(135deg, #dcfce7 0%, #d1fae5 100%);
+        border-color: #10b981;
+    }
+    
+    .file-preview {
+        transition: all 0.3s ease;
+        animation: slideIn 0.3s ease;
+    }
+    
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(-10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .processing-spinner {
+        border: 3px solid rgba(59, 130, 246, 0.1);
+        border-top: 3px solid #3b82f6;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        width: 40px;
+        height: 40px;
+    }
+    
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    
+    .progress-ring {
+        transform: rotate(-90deg);
+    }
+    
+    .progress-ring-circle {
+        transition: stroke-dashoffset 0.35s;
+        stroke-linecap: round;
+    }
+    
+    .modal-overlay {
+        animation: fadeIn 0.2s ease;
+    }
+    
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    
+    .modal-content {
+        animation: slideUp 0.3s ease;
+    }
+    
+    @keyframes slideUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .result-card {
+        transition: all 0.2s ease;
+    }
+    
+    .result-card:hover {
+        transform: translateX(8px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+    }
+    
+    .confidence-badge {
+        transition: all 0.3s ease;
+    }
+    
+    .confidence-badge:hover {
+        transform: scale(1.05);
+    }
+    
+    /* Live video stream styling */
+    .video-container {
+        position: relative;
+        background: #000;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    
+    .stream-overlay {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        background: rgba(0, 0, 0, 0.7);
+        color: white;
+        padding: 8px 16px;
+        border-radius: 20px;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    
+    .live-indicator {
+        width: 8px;
+        height: 8px;
+        background: #ef4444;
+        border-radius: 50%;
+        animation: pulse 1.5s infinite;
+    }
+    
+    @keyframes pulse {
+        0% { opacity: 1; }
+        50% { opacity: 0.5; }
+        100% { opacity: 1; }
+    }
+    
+    .stream-controls {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.8);
+        padding: 12px 24px;
+        border-radius: 30px;
+        display: flex;
+        gap: 16px;
+        align-items: center;
+    }
+    
+    .control-btn {
+        background: none;
+        border: none;
+        color: white;
+        cursor: pointer;
+        padding: 8px;
+        border-radius: 50%;
+        transition: all 0.2s;
+    }
+    
+    .control-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+        transform: scale(1.1);
+    }
+    
+    /* Toast notifications */
+    .toast {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 16px 24px;
+        border-radius: 12px;
+        background: white;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        transform: translateX(120%);
+        transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        z-index: 1000;
+    }
+    
+    .toast.show {
+        transform: translateX(0);
+    }
+    
+    .toast.success {
+        border-left: 4px solid #10b981;
+    }
+    
+    .toast.error {
+        border-left: 4px solid #ef4444;
+    }
+    
+    .toast.info {
+        border-left: 4px solid #3b82f6;
+    }
+    
+    .toast.warning {
+        border-left: 4px solid #f59e0b;
+    }
+    
+    /* Grid layout for results */
+    .detection-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 16px;
+    }
+    
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+    
+    ::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 4px;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+        background: #c1c1c1;
+        border-radius: 4px;
+    }
+    
+    ::-webkit-scrollbar-thumb:hover {
+        background: #a1a1a1;
+    }
+    
+    /* Card animations */
+    .card-enter {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    
+    .card-enter-active {
+        opacity: 1;
+        transform: translateY(0);
+        transition: all 0.3s ease;
+    }
+    
+    /* Responsive design adjustments */
+    @media (max-width: 768px) {
+        .upload-card {
+            margin-bottom: 20px;
+        }
+        
+        .stream-controls {
+            bottom: 10px;
+            padding: 8px 16px;
+        }
+        
+        .detection-grid {
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="uploadApp">
+    <!-- Toast Notification Container -->
+    <div id="toastContainer"></div>
+    
+    <!-- Header with Stats -->
+    <div class="mb-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900 mb-2">Media Upload</h1>
+                <p class="text-gray-600">Upload images or videos for license plate recognition</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="text-sm text-gray-600">
+                    <span class="font-medium">Last processed:</span>
+                    <span id="lastProcessedTime">--:--</span>
+                </div>
+                <button onclick="location.reload()" class="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Quick Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-xl border border-blue-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm text-gray-600 mb-1">Images Processed</p>
+                        <p class="text-2xl font-bold" id="imagesProcessed">0</p>
+                    </div>
+                    <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-image text-blue-600 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-gradient-to-r from-purple-50 to-pink-50 p-4 rounded-xl border border-purple-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm text-gray-600 mb-1">Videos Processed</p>
+                        <p class="text-2xl font-bold" id="videosProcessed">0</p>
+                    </div>
+                    <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-video text-purple-600 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-xl border border-green-100">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-sm text-gray-600 mb-1">Success Rate</p>
+                        <p class="text-2xl font-bold" id="successRate">0%</p>
+                    </div>
+                    <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-chart-line text-green-600 text-xl"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Upload Cards Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
+        <!-- Image Upload Card -->
+        <div class="upload-card rounded-2xl shadow-lg overflow-hidden">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center">
+                        <div class="w-14 h-14 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                            <i class="fas fa-camera text-white text-2xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-900">Image Processing</h3>
+                            <p class="text-gray-600 text-sm">JPG, PNG, BMP, WEBP</p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded-full">
+                        FAST
+                    </span>
+                </div>
+
+                <!-- Upload Area -->
+                <form id="imageForm" enctype="multipart/form-data">
+                    <div id="imageUploadArea" class="upload-area relative border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer mb-6">
+                        <input type="file" id="imageInput" name="image" accept="image/*" class="hidden">
+                        
+                        <!-- Default State -->
+                        <div id="imageDefaultState">
+                            <div class="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center">
+                                <i class="fas fa-cloud-upload-alt text-3xl text-gray-400"></i>
+                            </div>
+                            <p class="text-gray-700 font-medium mb-2">Drop your image here</p>
+                            <p class="text-gray-500 text-sm mb-4">or click to browse</p>
+                            <div class="flex items-center justify-center gap-2 text-gray-500">
+                                <span class="text-xs px-2 py-1 bg-gray-100 rounded">JPG</span>
+                                <span class="text-xs px-2 py-1 bg-gray-100 rounded">PNG</span>
+                                <span class="text-xs px-2 py-1 bg-gray-100 rounded">BMP</span>
+                            </div>
+                        </div>
+                        
+                        <!-- File Selected State -->
+                        <div id="imageFileSelected" class="hidden">
+                            <div class="flex items-center justify-center gap-4">
+                                <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-check text-green-600 text-xl"></i>
+                                </div>
+                                <div class="text-left">
+                                    <p id="imageFileName" class="font-medium text-gray-900"></p>
+                                    <p id="imageFileSize" class="text-sm text-gray-500"></p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="uploadApp.clearImage()" class="mt-4 text-sm text-red-600 hover:text-red-700">
+                                <i class="fas fa-times mr-1"></i> Remove file
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Processing Options -->
+                    <div class="space-y-4 mb-6">
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <label class="block text-sm font-semibold text-gray-700 mb-3">
+                                <i class="fas fa-sliders-h mr-2"></i>Processing Options
+                            </label>
+                            
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between mb-2">
+                                        <label class="text-sm font-medium text-gray-700">Confidence Threshold</label>
+                                        <span id="confidenceValue" class="text-sm font-bold text-blue-600">0.3</span>
+                                    </div>
+                                    <input type="range" id="confidenceSlider" min="0.1" max="1" step="0.1" value="0.3" 
+                                           class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                        <span class="flex items-center">
+                                            <i class="fas fa-search text-green-500 mr-1"></i> Low
+                                        </span>
+                                        <span class="flex items-center">
+                                            <i class="fas fa-filter text-yellow-500 mr-1"></i> Medium
+                                        </span>
+                                        <span class="flex items-center">
+                                            <i class="fas fa-eye text-red-500 mr-1"></i> High
+                                        </span>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        <i class="fas fa-language mr-2"></i>OCR Language
+                                    </label>
+                                    <div class="flex gap-2">
+                                        <button type="button" data-lang="en" class="lang-btn active px-4 py-2 rounded-lg bg-blue-600 text-white">
+                                            English
+                                        </button>
+                                        
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex gap-3">
+                        <button type="button" id="processImageBtn" 
+                                class="flex-1 py-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 font-medium transition-all duration-300 flex items-center justify-center gap-3 shadow-lg hover:shadow-xl">
+                            <i class="fas fa-play-circle"></i>
+                            <span id="processImageText">Process Image</span>
+                        </button>
+                        
+                        
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Video Upload Card -->
+        <div class="upload-card rounded-2xl shadow-lg overflow-hidden">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center">
+                        <div class="w-14 h-14 bg-gradient-to-br from-purple-500 to-pink-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                            <i class="fas fa-film text-white text-2xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-900">Video Processing</h3>
+                            <p class="text-gray-600 text-sm">MP4, AVI, MOV, MKV</p>
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 bg-purple-100 text-purple-800 text-xs font-medium rounded-full">
+                        STREAMING
+                    </span>
+                </div>
+
+                <!-- Upload Area -->
+                <form id="videoForm" enctype="multipart/form-data">
+                    <div id="videoUploadArea" class="upload-area relative border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer mb-6">
+                        <input type="file" id="videoInput" name="video" accept="video/*" class="hidden">
+                        
+                        <!-- Default State -->
+                        <div id="videoDefaultState">
+                            <div class="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center">
+                                <i class="fas fa-video text-3xl text-gray-400"></i>
+                            </div>
+                            <p class="text-gray-700 font-medium mb-2">Drop your video here</p>
+                            <p class="text-gray-500 text-sm mb-4">or click to browse</p>
+                            <div class="flex items-center justify-center gap-2 text-gray-500">
+                                <span class="text-xs px-2 py-1 bg-gray-100 rounded">MP4</span>
+                                <span class="text-xs px-2 py-1 bg-gray-100 rounded">AVI</span>
+                                <span class="text-xs px-2 py-1 bg-gray-100 rounded">MOV</span>
+                            </div>
+                        </div>
+                        
+                        <!-- File Selected State -->
+                        <div id="videoFileSelected" class="hidden">
+                            <div class="flex items-center justify-center gap-4">
+                                <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-check text-green-600 text-xl"></i>
+                                </div>
+                                <div class="text-left">
+                                    <p id="videoFileName" class="font-medium text-gray-900"></p>
+                                    <p id="videoFileSize" class="text-sm text-gray-500"></p>
+                                    <p id="videoDuration" class="text-xs text-gray-400"></p>
+                                </div>
+                            </div>
+                            <button type="button" onclick="uploadApp.clearVideo()" class="mt-4 text-sm text-red-600 hover:text-red-700">
+                                <i class="fas fa-times mr-1"></i> Remove file
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Processing Options -->
+                    <div class="space-y-4 mb-6">
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <label class="block text-sm font-semibold text-gray-700 mb-3">
+                                <i class="fas fa-cog mr-2"></i>Streaming Options
+                            </label>
+                            
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        <i class="fas fa-tachometer-alt mr-2"></i>Frame Rate
+                                    </label>
+                                    <select id="frameRateSelect" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="1">1 FPS (Slow)</option>
+                                        <option value="2" selected>2 FPS (Balanced)</option>
+                                        <option value="5">5 FPS (Fast)</option>
+                                        <option value="10">10 FPS (Real-time)</option>
+                                    </select>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        <i class="fas fa-bolt mr-2"></i>Processing Mode
+                                    </label>
+                                    <select id="processingModeSelect" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <option value="realtime">Real-time Stream</option>
+                                        <option value="batch">Batch Process</option>
+                                    </select>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-4">
+                                <label class="flex items-center gap-2 text-sm text-gray-700">
+                                    <input type="checkbox" id="enableAudio" checked class="rounded text-blue-600">
+                                    <span>Enable audio notifications</span>
+                                </label>
+                                <label class="flex items-center gap-2 text-sm text-gray-700 mt-2">
+                                    <input type="checkbox" id="autoSave" checked class="rounded text-blue-600">
+                                    <span>Auto-save detections</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex gap-3">
+                        <button type="button" id="processVideoBtn" 
+                                class="flex-1 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl hover:from-purple-700 hover:to-pink-700 font-medium transition-all duration-300 flex items-center justify-center gap-3 shadow-lg hover:shadow-xl">
+                            <i class="fas fa-play"></i>
+                            <span id="processVideoText">Start Streaming</span>
+                        </button>
+                        
+                        <button type="button" id="stopVideoBtn" onclick="uploadApp.stopVideoProcessing()"
+                                class="px-6 py-4 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-xl hover:from-red-700 hover:to-red-800 font-medium transition-all duration-300 hidden flex items-center justify-center gap-2 shadow-lg hover:shadow-xl">
+                            <i class="fas fa-stop"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Stream Display -->
+    <div id="streamSection" class="hidden mb-12">
+        <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div class="p-6 border-b">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
+                            <div class="live-indicator"></div>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg">Live Video Stream</h3>
+                            <p class="text-sm text-gray-600">Real-time plate detection in progress</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="text-right">
+                            <p class="text-sm text-gray-600">Detections</p>
+                            <p class="text-xl font-bold" id="liveDetectionCount">0</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm text-gray-600">FPS</p>
+                            <p class="text-xl font-bold" id="liveFPS">0</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="video-container">
+                <img id="processedImage" src="" alt="Live Stream" class="w-full h-auto">
+                <div class="stream-overlay">
+                    <span>LIVE</span>
+                    <span id="streamTimer">00:00</span>
+                </div>
+                <div class="stream-controls">
+                    <button onclick="uploadApp.togglePlay()" class="control-btn">
+                        <i class="fas fa-play text-xl"></i>
+                    </button>
+                    <button onclick="uploadApp.takeScreenshot()" class="control-btn">
+                        <i class="fas fa-camera text-xl"></i>
+                    </button>
+                    <button onclick="uploadApp.toggleSound()" class="control-btn">
+                        <i class="fas fa-volume-up text-xl"></i>
+                    </button>
+                    <button onclick="uploadApp.stopVideoProcessing()" class="control-btn text-red-400">
+                        <i class="fas fa-stop text-xl"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-4 bg-gray-50">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div class="w-3 h-3 bg-green-500 rounded-full"></div>
+                        <span class="text-sm text-gray-600">Streaming active</span>
+                    </div>
+                    <button onclick="uploadApp.fullscreenStream()" class="text-sm text-blue-600 hover:text-blue-700">
+                        <i class="fas fa-expand mr-1"></i> Fullscreen
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Results Section -->
+    <div id="resultsSection" class="hidden">
+        <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div class="p-6 border-b">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-xl font-bold mb-1">Processing Results</h3>
+                        <p class="text-gray-600" id="resultsSummary">Detected <span class="font-bold">0 plates</span> in your media</p>
+                    </div>
+                    <div class="flex gap-3">
+                        <button id="clearResultsBtn" class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">
+                            <i class="fas fa-trash-alt mr-2"></i>Clear
+                        </button>
+                        <button id="saveResultsBtn" class="px-4 py-2 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-lg hover:from-green-700 hover:to-green-800">
+                            <i class="fas fa-save mr-2"></i>Save All
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-6">
+                <!-- Images Comparison -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h4 class="font-bold text-gray-900">Original Image</h4>
+                            <span class="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">Uploaded</span>
+                        </div>
+                        <div class="border-2 border-gray-200 rounded-xl overflow-hidden shadow-inner">
+                            <img id="originalImage" src="" alt="Original" class="w-full h-auto max-h-80 object-contain bg-gray-50">
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h4 class="font-bold text-gray-900">Detected Plates</h4>
+                            <span class="text-xs text-blue-500 bg-blue-100 px-2 py-1 rounded">Processed</span>
+                        </div>
+                        <div class="border-2 border-blue-200 rounded-xl overflow-hidden shadow-inner">
+                            <img id="processedResultImage" src="" alt="Processed" class="w-full h-auto max-h-80 object-contain bg-gray-50">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detected Plates -->
+                <div class="mb-8">
+                    <div class="flex items-center justify-between mb-6">
+                        <h4 class="font-bold text-lg text-gray-900">Detected License Plates</h4>
+                        <div class="flex gap-2">
+                            <button onclick="uploadApp.sortPlates('confidence')" class="text-sm text-gray-600 hover:text-gray-900">
+                                <i class="fas fa-sort-amount-down mr-1"></i>Sort by Confidence
+                            </button>
+                            <button onclick="uploadApp.filterPlates('known')" class="text-sm text-gray-600 hover:text-gray-900">
+                                <i class="fas fa-filter mr-1"></i>Filter
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="platesList" class="detection-grid">
+                        <!-- Plates will be dynamically added here -->
+                    </div>
+                </div>
+
+                <!-- Summary Stats -->
+                <div class="bg-gradient-to-r from-blue-50 to-indigo-50 p-6 rounded-xl mb-8">
+                    <h4 class="font-bold text-lg text-gray-900 mb-4">Detection Summary</h4>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="text-center">
+                            <p class="text-3xl font-bold text-blue-600" id="totalDetections">0</p>
+                            <p class="text-sm text-gray-600">Total Detections</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-3xl font-bold text-green-600" id="averageConfidence">0%</p>
+                            <p class="text-sm text-gray-600">Avg. Confidence</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-3xl font-bold text-purple-600" id="knownVehicles">0</p>
+                            <p class="text-sm text-gray-600">Known Vehicles</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-3xl font-bold text-yellow-600" id="processingTime">0s</p>
+                            <p class="text-sm text-gray-600">Processing Time</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-wrap gap-4 pt-6 border-t">
+                    <button id="exportResultsBtn" class="px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 font-medium flex items-center gap-2">
+                        <i class="fas fa-file-export"></i>
+                        Export as CSV
+                    </button>
+                    <button onclick="uploadApp.printResults()" class="px-6 py-3 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 font-medium flex items-center gap-2">
+                        <i class="fas fa-print"></i>
+                        Print Report
+                    </button>
+                    <button onclick="uploadApp.shareResults()" class="px-6 py-3 border border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 font-medium flex items-center gap-2">
+                        <i class="fas fa-share-alt"></i>
+                        Share Results
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Processing Modal -->
+    <div id="processingModal" class="modal-overlay fixed inset-0 bg-black bg-opacity-50 z-50 hidden">
+        <div class="modal-content bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-auto my-auto relative top-1/2 transform -translate-y-1/2">
+            <div class="text-center">
+                <div class="relative inline-block mb-6">
+                    <div class="processing-spinner"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <i class="fas fa-car text-blue-600 text-lg"></i>
+                    </div>
+                </div>
+                <h3 id="processingTitle" class="text-xl font-bold text-gray-900 mb-2">Processing Media</h3>
+                <p id="processingMessage" class="text-gray-600 mb-6">Processing media (estimated progress)</p>
+                
+                <div class="relative w-full bg-gray-200 rounded-full h-3 mb-6">
+                    <div id="progressBar" class="bg-gradient-to-r from-blue-500 to-blue-600 h-3 rounded-full transition-all duration-300"></div>
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <span id="progressText" class="text-xs font-bold text-white">0%</span>
+                    </div>
+                </div>
+                
+                <div class="flex justify-center gap-4 text-sm text-gray-500">
+                    <!-- <span class="flex items-center">
+                        <i class="fas fa-clock mr-2"></i>
+                        <span id="elapsedTime">0s</span>
+                    </span>
+                    <span class="flex items-center">
+                        <i class="fas fa-memory mr-2"></i>
+                        <span id="memoryUsage">0 MB</span>
+                    </span> -->
+                </div>
+                
+                <button onclick="uploadApp.cancelProcessing()" class="mt-6 px-6 py-2 text-sm text-gray-600 hover:text-gray-900">
+                    Cancel Processing
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Owner Details Modal -->
+    <div id="ownerModal" class="modal-overlay fixed inset-0 bg-black bg-opacity-50 z-50 hidden">
+        <div class="modal-content bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden mx-auto my-auto relative top-1/2 transform -translate-y-1/2">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-gray-900">
+                        <i class="fas fa-car mr-2"></i>
+                        Vehicle Details
+                    </h3>
+                    <button onclick="uploadApp.closeOwnerModal()" class="p-2 text-gray-500 hover:text-gray-700 rounded-full hover:bg-gray-100">
+                        <i class="fas fa-times text-lg"></i>
+                    </button>
+                </div>
+                
+                <div id="ownerDetails" class="space-y-6">
+                    <!-- Details will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions Panel -->
+   
+</div>
+
+<!-- Quick Menu -->
+<div id="quickMenu" class="fixed bottom-24 right-6 z-50 hidden">
+    <div class="bg-white rounded-xl shadow-2xl p-4 w-64">
+        <h4 class="font-bold text-gray-900 mb-3">Quick Actions</h4>
+        <div class="space-y-2">
+            <button onclick="uploadApp.quickProcess()" class="w-full text-left px-4 py-3 hover:bg-blue-50 rounded-lg text-blue-600">
+                <i class="fas fa-bolt mr-3"></i>Quick Process Last Image
+            </button>
+            <button onclick="uploadApp.batchUpload()" class="w-full text-left px-4 py-3 hover:bg-blue-50 rounded-lg text-blue-600">
+                <i class="fas fa-layer-group mr-3"></i>Batch Upload
+            </button>
+            <button onclick="uploadApp.cameraCapture()" class="w-full text-left px-4 py-3 hover:bg-blue-50 rounded-lg text-blue-600">
+                <i class="fas fa-camera mr-3"></i>Capture from Camera
+            </button>
+            <button onclick="uploadApp.showSettings()" class="w-full text-left px-4 py-3 hover:bg-blue-50 rounded-lg text-blue-600">
+                <i class="fas fa-cog mr-3"></i>Processing Settings
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Upload application with enhanced features
+const uploadApp = {
+    currentImage: null,
+    currentVideo: null,
+    processingImage: false,
+    processingVideo: false,
+    videoStream: null,
+    streamStartTime: null,
+    streamInterval: null,
+    detections: [],
+    audioEnabled: true,
+    streamPlaying: true,
+    lastStats: null,
+    
+    init() {
+        this.bindEvents();
+        this.loadStats();
+        this.setupAutoSave();
+        this.setupDragAndDrop();
+        this.updateLastProcessedTime();
+    },
+    
+    bindEvents() {
+        // Image upload
+        const imageUploadArea = document.getElementById('imageUploadArea');
+        const imageInput = document.getElementById('imageInput');
+        const processImageBtn = document.getElementById('processImageBtn');
+        
+        imageUploadArea.addEventListener('dragover', this.handleDragOver.bind(this));
+        imageUploadArea.addEventListener('dragleave', this.handleDragLeave.bind(this));
+        imageUploadArea.addEventListener('drop', (e) => this.handleImageDrop(e));
+        imageUploadArea.addEventListener('click', () => imageInput.click());
+        imageInput.addEventListener('change', (e) => this.handleImageSelect(e));
+        processImageBtn.addEventListener('click', () => this.processImage());
+        
+        // Video upload
+        const videoUploadArea = document.getElementById('videoUploadArea');
+        const videoInput = document.getElementById('videoInput');
+        const processVideoBtn = document.getElementById('processVideoBtn');
+        
+        videoUploadArea.addEventListener('dragover', this.handleDragOver.bind(this));
+        videoUploadArea.addEventListener('dragleave', this.handleDragLeave.bind(this));
+        videoUploadArea.addEventListener('drop', (e) => this.handleVideoDrop(e));
+        videoUploadArea.addEventListener('click', () => videoInput.click());
+        videoInput.addEventListener('change', (e) => this.handleVideoSelect(e));
+        processVideoBtn.addEventListener('click', () => this.processVideo());
+        
+        // Confidence slider
+        const confidenceSlider = document.getElementById('confidenceSlider');
+        confidenceSlider.addEventListener('input', (e) => {
+            document.getElementById('confidenceValue').textContent = e.target.value;
+        });
+        
+        // Language buttons
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+            });
+        });
+        
+        // Other buttons
+        document.getElementById('clearResultsBtn').addEventListener('click', () => this.clearResults());
+        document.getElementById('saveResultsBtn').addEventListener('click', () => this.saveResults());
+        document.getElementById('exportResultsBtn').addEventListener('click', () => this.exportResults());
+        
+        // Close modals when clicking outside
+        document.addEventListener('click', (e) => {
+            if (e.target.id === 'processingModal' || e.target.id === 'ownerModal') {
+                this.hideProcessingModal();
+                this.closeOwnerModal();
+            }
+            
+        });
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'u') {
+                e.preventDefault();
+                imageInput.click();
+            }
+            if (e.key === 'Escape') {
+                this.closeOwnerModal();
+                this.hideQuickMenu();
+            }
+            if (e.key === ' ') {
+                this.togglePlay();
+            }
+        });
+    },
+    
+    setupDragAndDrop() {
+        // Prevent default drag behaviors
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            document.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            }, false);
+        });
+    },
+    
+    handleDragOver(e) {
+        e.preventDefault();
+        e.currentTarget.classList.add('drag-over');
+    },
+    
+    handleDragLeave(e) {
+        e.preventDefault();
+        e.currentTarget.classList.remove('drag-over');
+    },
+    
+    async handleImageDrop(e) {
+        e.preventDefault();
+        e.currentTarget.classList.remove('drag-over');
+        
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) {
+            await this.handleImageFile(file);
+        } else {
+            this.showToast('Please drop an image file', 'error');
+        }
+    },
+    
+    async handleImageSelect(e) {
+    const files = Array.from(e.target.files);
+    this.batchImages = files;
+
+    if (files.length === 1) {
+        await this.handleImageFile(files[0]);
+    }
+}
+,
+    async processImage() {
+  if (this.batchImages && this.batchImages.length > 1) {
+    for (const img of this.batchImages) {
+      this.currentImage = img;
+      await this.processSingleImage();
+    }
+    return;
+  }
+  await this.processSingleImage();
+}
+,
+    
+    async handleImageFile(file) {
+        this.currentImage = file;
+        this.updateFilePreview('image', file);
+        this.showToast(`${file.name} loaded successfully`, 'success');
+        
+        // Preview image
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            document.getElementById('originalImage').src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    },
+    
+    async handleVideoDrop(e) {
+        e.preventDefault();
+        e.currentTarget.classList.remove('drag-over');
+        
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('video/')) {
+            await this.handleVideoFile(file);
+        } else {
+            this.showToast('Please drop a video file', 'error');
+        }
+    },
+    
+    async handleVideoSelect(e) {
+        const file = e.target.files[0];
+        if (file) {
+            await this.handleVideoFile(file);
+        }
+    },
+    
+    async handleVideoFile(file) {
+        this.currentVideo = file;
+        this.updateFilePreview('video', file);
+        this.showToast(`${file.name} loaded successfully`, 'success');
+        
+        // Get video duration
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.onloadedmetadata = () => {
+            const duration = Math.round(video.duration);
+            const minutes = Math.floor(duration / 60);
+            const seconds = duration % 60;
+            document.getElementById('videoDuration').textContent = 
+                `${minutes}:${seconds.toString().padStart(2, '0')}`;
+        };
+        video.src = URL.createObjectURL(file);
+    },
+    
+    updateFilePreview(type, file) {
+        const defaultState = document.getElementById(`${type}DefaultState`);
+        const fileSelected = document.getElementById(`${type}FileSelected`);
+        const fileName = document.getElementById(`${type}FileName`);
+        const fileSize = document.getElementById(`${type}FileSize`);
+        const uploadArea = document.getElementById(`${type}UploadArea`);
+        
+        defaultState.classList.add('hidden');
+        fileSelected.classList.remove('hidden');
+        uploadArea.classList.add('has-file');
+        
+        fileName.textContent = file.name.length > 25 ? 
+            file.name.substring(0, 22) + '...' : file.name;
+        fileSize.textContent = this.formatFileSize(file.size);
+    },
+    
+    clearImage() {
+        this.currentImage = null;
+        const uploadArea = document.getElementById('imageUploadArea');
+        const defaultState = document.getElementById('imageDefaultState');
+        const fileSelected = document.getElementById('imageFileSelected');
+        
+        uploadArea.classList.remove('has-file');
+        defaultState.classList.remove('hidden');
+        fileSelected.classList.add('hidden');
+        document.getElementById('imageInput').value = '';
+    },
+    
+    clearVideo() {
+        this.currentVideo = null;
+        const uploadArea = document.getElementById('videoUploadArea');
+        const defaultState = document.getElementById('videoDefaultState');
+        const fileSelected = document.getElementById('videoFileSelected');
+        
+        uploadArea.classList.remove('has-file');
+        defaultState.classList.remove('hidden');
+        fileSelected.classList.add('hidden');
+        document.getElementById('videoInput').value = '';
+        
+        if (this.videoStream) {
+            this.stopVideoProcessing();
+        }
+    },
+    
+    formatFileSize(bytes) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    },
+    
+    async processSingleImage() {
+        if (!this.currentImage) {
+            this.showToast('Please select an image first', 'warning');
+            return;
+        }
+        
+        this.processingImage = true;
+        this.updateProcessImageButton(true);
+        this.showProcessingModal('Processing Image', 'Detecting license plates...');
+        
+        const formData = new FormData();
+        formData.append('image', this.currentImage);
+        formData.append('confidence', document.getElementById('confidenceSlider').value);
+        formData.append('language', document.querySelector('.lang-btn.active').dataset.lang);
+        
+        try {
+            const startTime = Date.now();
+            const response = await fetch('/api/process-image', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const result = await response.json();
+            
+            if (result.success) {
+                const processingTime = (Date.now() - startTime) / 1000;
+                this.displayResults(result);
+                this.showToast(`Processed ${result.count} plates in ${processingTime.toFixed(2)}s`, 'success');
+                this.updateStats();
+                this.updateLastProcessedTime();
+            } else {
+                this.showToast(`Error: ${result.error}`, 'error');
+            }
+        } catch (error) {
+            this.showToast(`Error processing image: ${error.message}`, 'error');
+        } finally {
+            this.processingImage = false;
+            this.updateProcessImageButton(false);
+            this.hideProcessingModal();
+        }
+    },
+    
+    async processVideo() {
+        if (!this.currentVideo) {
+            this.showToast('Please select a video first', 'warning');
+            return;
+        }
+
+        this.processingVideo = true;
+        this.updateProcessVideoButton(true);
+        this.showProcessingModal('Processing Video', 'Setting up live stream...');
+
+        const formData = new FormData();
+        formData.append('video', this.currentVideo);
+        formData.append('frame_rate', document.getElementById('frameRateSelect').value);
+
+        try {
+            const response = await fetch('/api/process-video-stream', {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+
+            if (!result.success) {
+                throw new Error('Failed to start stream');
+            }
+
+            // Start streaming
+            this.startVideoStream(result.stream_url);
+            this.showToast('Live stream started', 'success');
+
+        } catch (error) {
+            this.showToast(`Error: ${error.message}`, 'error');
+        } finally {
+            this.processingVideo = false;
+            this.updateProcessVideoButton(false);
+            this.hideProcessingModal();
+        }
+    },
+    
+    startVideoStream(streamUrl) {
+        this.streamStartTime = Date.now();
+        this.detections = [];
+        
+        // Update UI for streaming
+        document.getElementById('streamSection').classList.remove('hidden');
+        document.getElementById('processVideoBtn').classList.add('hidden');
+        document.getElementById('stopVideoBtn').classList.remove('hidden');
+        
+        // Start the stream
+        const img = document.getElementById('processedImage');
+        img.src = streamUrl;
+        
+        // Start stream timer
+        this.streamInterval = setInterval(() => {
+            const elapsed = Math.floor((Date.now() - this.streamStartTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            document.getElementById('streamTimer').textContent = 
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }, 1000);
+        
+        // Start FPS counter
+        let frameCount = 0;
+        let lastFpsUpdate = Date.now();
+        img.onload = () => {
+            frameCount++;
+            const now = Date.now();
+            if (now - lastFpsUpdate > 1000) {
+                const fps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
+                document.getElementById('liveFPS').textContent = fps;
+                frameCount = 0;
+                lastFpsUpdate = now;
+            }
+        };
+        this.livePoll = setInterval(async () => {
+    const res = await fetch('/api/live-detections');
+    const data = await res.json();
+
+    if (Array.isArray(data) && data.length > 0) {
+        this.detections = data.map(p => ({
+            plate: p.plate,
+            confidence: p.confidence,
+            timestamp: new Date().toISOString()
+        }));
+        this.renderPlatesList();
+        document.getElementById('liveDetectionCount').textContent = this.detections.length;
+    }
+}, 1000);
+
+    },
+    
+    stopVideoProcessing() {
+        if (this.livePoll) clearInterval(this.livePoll);
+
+    if (this.streamInterval) {
+        clearInterval(this.streamInterval);
+    }
+
+    const img = document.getElementById('processedImage');
+    img.src = '';
+
+    document.getElementById('streamSection').classList.add('hidden');
+    document.getElementById('processVideoBtn').classList.remove('hidden');
+    document.getElementById('stopVideoBtn').classList.add('hidden');
+
+    this.showToast('Stream stopped', 'info');
+}
+,
+    
+    togglePlay() {
+        this.streamPlaying = !this.streamPlaying;
+        const img = document.getElementById('processedImage');
+        if (this.streamPlaying) {
+            img.style.animationPlayState = 'running';
+        } else {
+            img.style.animationPlayState = 'paused';
+        }
+    },
+    
+    toggleSound() {
+        this.audioEnabled = !this.audioEnabled;
+        this.showToast(`Sound ${this.audioEnabled ? 'enabled' : 'disabled'}`, 'info');
+    },
+    
+    takeScreenshot() {
+        const canvas = document.createElement('canvas');
+        const img = document.getElementById('processedImage');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        
+        const link = document.createElement('a');
+        link.download = `screenshot-${Date.now()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        
+        this.showToast('Screenshot saved', 'success');
+    },
+    
+    fullscreenStream() {
+        const elem = document.getElementById('processedImage');
+        if (elem.requestFullscreen) {
+            elem.requestFullscreen();
+        } else if (elem.webkitRequestFullscreen) {
+            elem.webkitRequestFullscreen();
+        }
+    },
+    
+    displayResults(result) {
+        // Show processed image
+        if (result.processed_image) {
+            document.getElementById('processedResultImage').src = '/' + result.processed_image;
+        }
+        
+        // Update results summary
+        document.getElementById('resultsSummary').innerHTML = 
+            `Detected <span class="font-bold">${result.count || 0} plates</span> in your media`;
+        
+        // Display detected plates
+        this.detections = result.detected_plates || [];
+        this.renderPlatesList();
+        
+        // Update summary stats
+        this.updateSummaryStats();
+        
+        // Show results section
+        document.getElementById('resultsSection').classList.remove('hidden');
+        document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+    },
+    
+    renderPlatesList() {
+        const platesList = document.getElementById('platesList');
+        platesList.innerHTML = '';
+        
+        if (this.detections.length === 0) {
+            platesList.innerHTML = `
+                <div class="col-span-full text-center py-12">
+                    <div class="w-16 h-16 mx-auto mb-4 bg-gray-100 rounded-full flex items-center justify-center">
+                        <i class="fas fa-search text-gray-400 text-2xl"></i>
+                    </div>
+                    <p class="text-gray-500 mb-2">No license plates detected</p>
+                    <p class="text-sm text-gray-400">Try adjusting the confidence threshold</p>
+                </div>
+            `;
+            return;
+        }
+        
+        this.detections.forEach((plate, index) => {
+            const plateDiv = document.createElement('div');
+            plateDiv.className = 'result-card bg-white border border-gray-200 rounded-xl p-4 hover:border-blue-300 transition-all';
+            
+            // Determine badge color based on confidence
+            let badgeColor = 'bg-red-100 text-red-800';
+            if (plate.confidence >= 0.7) badgeColor = 'bg-green-100 text-green-800';
+            else if (plate.confidence >= 0.4) badgeColor = 'bg-yellow-100 text-yellow-800';
+            
+            plateDiv.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center">
+                            <i class="fas fa-car text-blue-600"></i>
+                        </div>
+                        <div>
+                            <p class="font-bold text-lg text-gray-900">${plate.plate}</p>
+                            <p class="text-sm text-gray-500">
+                                <i class="far fa-clock mr-1"></i>
+                                ${new Date(plate.timestamp).toLocaleTimeString()}
+                            </p>
+                        </div>
+                    </div>
+                    <span class="confidence-badge px-3 py-1 ${badgeColor} text-xs font-bold rounded-full">
+                        ${(plate.confidence * 100).toFixed(1)}%
+                    </span>
+                </div>
+                
+                <div class="flex justify-between items-center">
+                    <div class="text-sm text-gray-600">
+                        <span class="flex items-center gap-1">
+                            <i class="fas fa-map-marker-alt"></i>
+                            <span>Frame ${plate.frame || index + 1}</span>
+                        </span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="show-details-btn px-3 py-1 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 text-sm flex items-center gap-1"
+                                data-plate="${plate.plate}">
+                            <i class="fas fa-info-circle"></i> Details
+                        </button>
+                        <button class="save-plate-btn px-3 py-1 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 text-sm flex items-center gap-1"
+                                data-index="${index}">
+                            <i class="fas fa-save"></i> Save
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            platesList.appendChild(plateDiv);
+            
+            // Add event listeners
+            const detailsBtn = plateDiv.querySelector('.show-details-btn');
+            detailsBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.showOwnerDetails(detailsBtn.dataset.plate);
+            });
+            
+            const saveBtn = plateDiv.querySelector('.save-plate-btn');
+            saveBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.saveSinglePlate(index);
+            });
+        });
+    },
+    
+    updateSummaryStats() {
+        if (this.detections.length === 0) return;
+        
+        const total = this.detections.length;
+        const avgConfidence = this.detections.reduce((sum, p) => sum + p.confidence, 0) / total;
+        const processingTime = this.detections.reduce((sum, p) => {
+            const time = new Date(p.timestamp).getTime();
+            return sum + time;
+        }, 0) / total;
+        
+        document.getElementById('totalDetections').textContent = total;
+        document.getElementById('averageConfidence').textContent = `${(avgConfidence * 100).toFixed(1)}%`;
+        document.getElementById('processingTime').textContent = `${((Date.now() - processingTime) / 1000).toFixed(1)}s`;
+        
+        // Get known vehicles count (would require API call)
+        // For now, we'll show a placeholder
+        document.getElementById('knownVehicles').textContent = '--';
+    },
+    
+    sortPlates(criteria) {
+        if (criteria === 'confidence') {
+            this.detections.sort((a, b) => b.confidence - a.confidence);
+        } else if (criteria === 'time') {
+            this.detections.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        }
+        this.renderPlatesList();
+    },
+    
+    filterPlates(filterType) {
+        // Implement filtering logic
+        this.showToast('Filter feature coming soon', 'info');
+    },
+    
+    async saveSinglePlate(index) {
+        const plate = this.detections[index];
+        
+        try {
+            const response = await fetch('/api/save-detection', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    plate_number: plate.plate,
+                    confidence: plate.confidence,
+                    timestamp: plate.timestamp
+                })
+            });
+            
+            const result = await response.json();
+            if (result.success) {
+                this.showToast(`Plate ${plate.plate} saved successfully`, 'success');
+            }
+        } catch (error) {
+            this.showToast('Error saving plate', 'error');
+        }
+    },
+    
+    async saveResults() {
+        if (this._alreadySaved) return;
+        this._alreadySaved = true;
+
+        if (this.detections.length === 0) {
+            this.showToast('No detections to save', 'warning');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/batch-save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ detections: this.detections })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                this.showToast(result.message, 'success');
+            } else {
+                this.showToast('Failed to save results', 'error');
+            }
+        } catch (error) {
+            this.showToast('Error saving results', 'error');
+        }
+    },
+    
+    exportResults() {
+        if (this.detections.length === 0) {
+            this.showToast('No data to export', 'warning');
+            return;
+        }
+
+        let csv = 'Plate Number,Confidence (%),Timestamp,Frame\n';
+        this.detections.forEach(plate => {
+            csv += `${plate.plate},${(plate.confidence * 100).toFixed(2)}%,${plate.timestamp},${plate.frame || ''}\n`;
+        });
+
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `lpr-results-${Date.now()}.csv`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+        
+        this.showToast('Results exported successfully', 'success');
+    },
+    
+    clearResults() {
+        document.getElementById('resultsSection').classList.add('hidden');
+        this.currentImage = null;
+        this.currentVideo = null;
+        document.getElementById('imageForm').reset();
+        document.getElementById('videoForm').reset();
+        document.getElementById('originalImage').src = '';
+        document.getElementById('processedResultImage').src = '';
+        document.getElementById('platesList').innerHTML = '';
+        this.clearImage();
+        this.clearVideo();
+        this.showToast('Results cleared', 'info');
+    },
+    
+    updateProcessImageButton(processing) {
+        const btn = document.getElementById('processImageBtn');
+        const text = document.getElementById('processImageText');
+        const icon = btn.querySelector('i');
+        
+        if (processing) {
+            btn.disabled = true;
+            text.textContent = 'Processing...';
+            icon.className = 'fas fa-spinner fa-spin';
+            btn.classList.add('opacity-75');
+        } else {
+            btn.disabled = false;
+            text.textContent = 'Process Image';
+            icon.className = 'fas fa-play-circle';
+            btn.classList.remove('opacity-75');
+        }
+    },
+    
+    updateProcessVideoButton(processing) {
+        const btn = document.getElementById('processVideoBtn');
+        const text = document.getElementById('processVideoText');
+        const icon = btn.querySelector('i');
+        
+        if (processing) {
+            btn.disabled = true;
+            text.textContent = 'Starting...';
+            icon.className = 'fas fa-spinner fa-spin';
+            btn.classList.add('opacity-75');
+        } else {
+            btn.disabled = false;
+            text.textContent = 'Start Streaming';
+            icon.className = 'fas fa-play';
+            btn.classList.remove('opacity-75');
+        }
+    },
+    
+    showProcessingModal(title, message) {
+        document.getElementById('processingTitle').textContent = title;
+        document.getElementById('processingMessage').textContent = message;
+        document.getElementById('processingModal').classList.remove('hidden');
+        
+        // Start progress animation
+        let progress = 0;
+        const interval = setInterval(() => {
+            progress += 0.5;
+            if (progress > 90) progress = 90;
+            this.updateProgress(progress);
+        }, 100);
+        
+        this.progressInterval = interval;
+    },
+    
+    hideProcessingModal() {
+        if (this.progressInterval) {
+            clearInterval(this.progressInterval);
+        }
+        document.getElementById('processingModal').classList.add('hidden');
+    },
+    
+    updateProgress(percent) {
+        document.getElementById('progressBar').style.width = percent + '%';
+        document.getElementById('progressText').textContent = Math.round(percent) + '%';
+    },
+    
+    cancelProcessing() {
+        if (this.processingImage || this.processingVideo) {
+            // Send cancel request to server
+            // This would need a cancel endpoint
+            this.showToast('Processing cancelled', 'info');
+            this.hideProcessingModal();
+            this.updateProcessImageButton(false);
+            this.updateProcessVideoButton(false);
+        }
+    },
+    
+    async showOwnerDetails(plateNumber) {
+        try {
+            const response = await fetch(`/api/vehicle-info/${plateNumber}`);
+            const vehicleInfo = await response.json();
+            
+            const detailsDiv = document.getElementById('ownerDetails');
+            
+            if (vehicleInfo.known_vehicle) {
+                const known = vehicleInfo.known_vehicle;
+                detailsDiv.innerHTML = this.renderKnownVehicleDetails(known, vehicleInfo);
+            } else {
+                detailsDiv.innerHTML = this.renderUnknownVehicleDetails(plateNumber, vehicleInfo);
+            }
+            
+            document.getElementById('ownerModal').classList.remove('hidden');
+            
+        } catch (error) {
+            console.error('Error loading owner details:', error);
+            this.showToast('Error loading vehicle information', 'error');
+        }
+    },
+    
+    renderKnownVehicleDetails(known, vehicleInfo) {
+        return `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Vehicle Info -->
+                <div class="space-y-4">
+                    <div class="bg-gradient-to-r from-blue-50 to-blue-100 p-4 rounded-xl">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-12 h-12 bg-blue-200 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-car text-blue-700 text-xl"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-lg">${known.plate_number}</h4>
+                                    <span class="px-2 py-1 text-xs rounded-full ${known.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                        ${known.status}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <span class="text-gray-600">Owner:</span>
+                            <span class="font-medium">${known.owner_name}</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <span class="text-gray-600">Phone:</span>
+                            <span class="font-medium">${known.phone || 'N/A'}</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <span class="text-gray-600">Email:</span>
+                            <span class="font-medium">${known.email || 'N/A'}</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Vehicle Details -->
+                <div class="space-y-4">
+                    <h5 class="font-bold text-gray-700">Vehicle Specifications</h5>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-gray-50 p-3 rounded-lg">
+                            <p class="text-xs text-gray-500">Make</p>
+                            <p class="font-medium">${known.vehicle_make || 'N/A'}</p>
+                        </div>
+                        <div class="bg-gray-50 p-3 rounded-lg">
+                            <p class="text-xs text-gray-500">Model</p>
+                            <p class="font-medium">${known.vehicle_model || 'N/A'}</p>
+                        </div>
+                        <div class="bg-gray-50 p-3 rounded-lg">
+                            <p class="text-xs text-gray-500">Year</p>
+                            <p class="font-medium">${known.year || 'N/A'}</p>
+                        </div>
+                        <div class="bg-gray-50 p-3 rounded-lg">
+                            <p class="text-xs text-gray-500">Color</p>
+                            <p class="font-medium">${known.color || 'N/A'}</p>
+                        </div>
+                    </div>
+                    
+                    <!-- History -->
+                    ${vehicleInfo.history && vehicleInfo.history.length > 0 ? `
+                        <div class="mt-4">
+                            <h5 class="font-bold text-gray-700 mb-2">Recent Detections</h5>
+                            <div class="space-y-2 max-h-40 overflow-y-auto">
+                                ${vehicleInfo.history.slice(0, 5).map(h => `
+                                    <div class="flex justify-between items-center text-sm p-2 hover:bg-gray-50 rounded">
+                                        <span>${new Date(h.timestamp).toLocaleString()}</span>
+                                        <span class="font-medium ${h.confidence > 0.7 ? 'text-green-600' : 'text-yellow-600'}">
+                                            ${(h.confidence * 100).toFixed(1)}%
+                                        </span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div class="mt-6 pt-6 border-t flex gap-3">
+                <a href="/database?edit=${known.plate_number}" class="flex-1 px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-center">
+                    <i class="fas fa-edit mr-2"></i>Edit Details
+                </a>
+                <button onclick="uploadApp.generateReport('${known.plate_number}')" class="flex-1 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700">
+                    <i class="fas fa-file-pdf mr-2"></i>Generate Report
+                </button>
+            </div>
+        `;
+    },
+    
+    renderUnknownVehicleDetails(plateNumber, vehicleInfo) {
+        return `
+            <div class="text-center py-8">
+                <div class="w-20 h-20 mx-auto mb-4 bg-yellow-100 rounded-full flex items-center justify-center">
+                    <i class="fas fa-question text-yellow-600 text-3xl"></i>
+                </div>
+                <h4 class="text-xl font-bold text-gray-900 mb-2">${plateNumber}</h4>
+                <p class="text-yellow-600 font-medium mb-1">Unknown Vehicle</p>
+                <p class="text-gray-600 mb-6">This vehicle is not in the database</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                    <div class="bg-gray-50 p-4 rounded-xl">
+                        <p class="text-sm text-gray-500 mb-1">Total Detections</p>
+                        <p class="text-2xl font-bold">${vehicleInfo.total_detections || 0}</p>
+                    </div>
+                    <div class="bg-gray-50 p-4 rounded-xl">
+                        <p class="text-sm text-gray-500 mb-1">First Detected</p>
+                        <p class="font-medium">${vehicleInfo.history && vehicleInfo.history.length > 0 ? 
+                            new Date(vehicleInfo.history[vehicleInfo.history.length - 1].timestamp).toLocaleDateString() : 
+                            'Never'}</p>
+                    </div>
+                </div>
+                
+                <div class="space-y-3">
+                    <a href="/database?add=${plateNumber}" class="block w-full px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                        <i class="fas fa-plus mr-2"></i>Add to Database
+                    </a>
+                    <a href="/search?q=${plateNumber}" class="block w-full px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">
+                        <i class="fas fa-search mr-2"></i>View Detection History
+                    </a>
+                </div>
+            </div>
+        `;
+    },
+    
+    closeOwnerModal() {
+        document.getElementById('ownerModal').classList.add('hidden');
+    },
+    
+    showQuickMenu() {
+        const menu = document.getElementById('quickMenu');
+        menu.classList.toggle('hidden');
+    },
+    
+    hideQuickMenu() {
+        document.getElementById('quickMenu').classList.add('hidden');
+    },
+    
+    quickProcess() {
+        if (this.currentImage) {
+            this.processImage();
+        } else {
+            this.showToast('No image to process', 'warning');
+        }
+        this.hideQuickMenu();
+    },
+    
+    batchUpload() {
+        document.getElementById('imageInput').multiple = true;
+        document.getElementById('imageInput').click();
+        this.showToast('Batch upload mode enabled', 'info');
+        this.hideQuickMenu();
+    },
+    
+    cameraCapture() {
+        this.showToast('Camera capture coming soon', 'info');
+        this.hideQuickMenu();
+    },
+    
+    showSettings() {
+        this.showToast('Settings page coming soon', 'info');
+        this.hideQuickMenu();
+    },
+    
+    batchProcessImages() {
+        this.showToast('Batch processing coming soon', 'info');
+    },
+    
+    printResults() {
+        window.print();
+    },
+    
+    shareResults() {
+        if (navigator.share) {
+            navigator.share({
+                title: 'LPR Detection Results',
+                text: `Found ${this.detections.length} license plates`,
+                url: window.location.href
+            });
+        } else {
+            this.showToast('Share feature not supported', 'info');
+        }
+    },
+    
+    async generateReport(plateNumber) {
+    try {
+        this.showToast('Generating report...', 'info');
+
+        const response = await fetch(`/api/generate-report/${plateNumber}`);
+
+        if (!response.ok) {
+            throw new Error('Failed to generate report');
+        }
+
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `vehicle-report-${plateNumber}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        window.URL.revokeObjectURL(url);
+
+        this.showToast('Report downloaded successfully', 'success');
+
+    } catch (error) {
+        console.error(error);
+        this.showToast('Error generating report', 'error');
+    }
+}
+,
+    
+    async loadStats() {
+        try {
+            const response = await fetch('/api/stats');
+            const stats = await response.json();
+            this.lastStats = stats;
+            
+            document.getElementById('imagesProcessed').textContent = 
+                Math.floor(stats.total_detections * 0.7).toLocaleString();
+            document.getElementById('videosProcessed').textContent = 
+                Math.floor(stats.total_detections * 0.3).toLocaleString();
+            document.getElementById('successRate').textContent = 
+                `${stats.success_rate.toFixed(1)}%`;
+        } catch (error) {
+            console.error('Error loading stats:', error);
+        }
+    },
+    
+    updateStats() {
+        if (this.lastStats) {
+            this.lastStats.total_detections++;
+            this.lastStats.today_detections++;
+            this.loadStats(); // Reload stats
+        }
+    },
+    
+    updateLastProcessedTime() {
+        const now = new Date();
+        const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('lastProcessedTime').textContent = timeString;
+    },
+    
+    setupAutoSave() {
+        // Auto-save every 5 minutes if there are unsaved results
+        setInterval(() => {
+            if (this.detections.length > 0 && document.getElementById('autoSave').checked) {
+                this.saveResults();
+            }
+        }, 5 * 60 * 1000);
+    },
+    
+    showToast(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        
+        // Set icon based on type
+        let icon = 'info-circle';
+        if (type === 'success') icon = 'check-circle';
+        if (type === 'error') icon = 'exclamation-circle';
+        if (type === 'warning') icon = 'exclamation-triangle';
+        
+        toast.innerHTML = `
+            <i class="fas fa-${icon} text-${type === 'success' ? 'green' : type === 'error' ? 'red' : type === 'warning' ? 'yellow' : 'blue'}-500"></i>
+            <span>${message}</span>
+            <button class="ml-auto text-gray-400 hover:text-gray-600" onclick="this.parentElement.remove()">
+                <i class="fas fa-times"></i>
+            </button>
+        `;
+        
+        container.appendChild(toast);
+        
+        // Show toast
+        setTimeout(() => toast.classList.add('show'), 10);
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            toast.classList.remove('show');
+            setTimeout(() => toast.remove(), 300);
+        }, 5000);
+    }
+};
+
+// Initialize the application
+document.addEventListener('DOMContentLoaded', () => {
+    uploadApp.init();
+    
+    // Load any existing detections from localStorage
+    const savedDetections = localStorage.getItem('lpr_detections');
+    if (savedDetections) {
+        try {
+            uploadApp.detections = JSON.parse(savedDetections);
+            if (uploadApp.detections.length > 0) {
+                uploadApp.renderPlatesList();
+                uploadApp.updateSummaryStats();
+            }
+        } catch (e) {
+            console.error('Error loading saved detections:', e);
+        }
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+# Virtual Environment
+venv/
+env/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+instance/
+
+# Uploads (don't track uploaded images/videos)
+static/uploads/*
+!static/uploads/.gitkeep
+
+# Model files (large, usually not tracked)
+*.pt
+*.pth
+*.h5
+*.pb
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

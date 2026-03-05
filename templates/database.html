@@ -1,0 +1,1607 @@
+{% extends "base.html" %}
+
+{% block title %}Vehicle Database - LPR System{% endblock %}
+
+{% block extra_css %}
+<style>
+    :root {
+        --glass-bg: rgba(255, 255, 255, 0.08);
+        --glass-border: rgba(255, 255, 255, 0.18);
+        --primary-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --secondary-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        --success-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        --danger-gradient: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    }
+
+    body {
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        min-height: 100vh;
+    }
+
+    .glass-card {
+        background: var(--glass-bg);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid var(--glass-border);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1);
+        border-radius: 24px;
+    }
+
+    .table-container {
+        overflow-x: auto;
+        border-radius: 20px;
+    }
+
+    .table-container table {
+       width: 100%;
+        background: transparent;
+    }
+
+    .table-container thead {
+        background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+    }
+
+    .table-container th {
+        border: none;
+        font-weight: 600;
+        color: #4a5568;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        font-size: 0.75rem;
+        padding: 1.5rem 1.5rem;
+    }
+
+    .table-container td {
+        padding: 1.5rem 1.5rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .pagination-btn {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        background: var(--glass-bg);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--glass-border);
+        margin: 0 4px;
+        border-radius: 12px;
+        border: none;
+        cursor: pointer;
+    }
+
+    .pagination-btn:not(.disabled):hover {
+        background: rgba(102, 126, 234, 0.15);
+        transform: translateY(-2px);
+        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.2);
+    }
+
+    .pagination-btn.disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    .modal-overlay {
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        background: rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(8px);
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .modal-overlay.hidden {
+        display: none;
+    }
+
+    .modal-content {
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(40px);
+        -webkit-backdrop-filter: blur(40px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 25px 80px rgba(0, 0, 0, 0.15);
+        animation: modalSlide 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        border-radius: 24px;
+        max-width: 800px;
+        width: 90%;
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+
+    @keyframes modalSlide {
+        from {
+            opacity: 0;
+            transform: translateY(-30px) scale(0.95);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 16px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        transition: all 0.3s ease;
+    }
+
+    .status-badge:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+    }
+
+    .status-active {
+        background: linear-gradient(135deg, rgba(72, 187, 120, 0.15) 0%, rgba(56, 178, 172, 0.15) 100%);
+        color: #276749;
+        border: 1px solid rgba(72, 187, 120, 0.3);
+    }
+
+    .status-inactive {
+        background: linear-gradient(135deg, rgba(237, 137, 54, 0.15) 0%, rgba(245, 158, 11, 0.15) 100%);
+        color: #9c4221;
+        border: 1px solid rgba(237, 137, 54, 0.3);
+    }
+
+    .status-suspended {
+        background: linear-gradient(135deg, rgba(245, 101, 101, 0.15) 0%, rgba(229, 62, 62, 0.15) 100%);
+        color: #9b1c1c;
+        border: 1px solid rgba(245, 101, 101, 0.3);
+    }
+
+    .status-expired {
+        background: linear-gradient(135deg, rgba(251, 191, 36, 0.15) 0%, rgba(245, 158, 11, 0.15) 100%);
+        color: #7c2d12;
+        border: 1px solid rgba(251, 191, 36, 0.3);
+    }
+
+    .status-unknown {
+        background: linear-gradient(135deg, rgba(113, 128, 150, 0.15) 0%, rgba(160, 174, 192, 0.15) 100%);
+        color: #2d3748;
+        border: 1px solid rgba(113, 128, 150, 0.3);
+    }
+
+    .vehicle-row {
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        background: rgba(255, 255, 255, 0.6);
+        backdrop-filter: blur(10px);
+        border-radius: 16px;
+        margin: 4px 0;
+    }
+
+    .vehicle-row:hover {
+        background: rgba(255, 255, 255, 0.9);
+        transform: translateX(8px);
+        box-shadow: 0 10px 40px rgba(102, 126, 234, 0.15);
+    }
+
+    .input-glass {
+        background: rgba(255, 255, 255, 0.7);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 16px;
+        transition: all 0.3s ease;
+        width: 100%;
+        padding: 12px 16px;
+    }
+
+    .input-glass:focus {
+        background: rgba(255, 255, 255, 0.9);
+        border-color: #667eea;
+        box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+        transform: translateY(-2px);
+        outline: none;
+    }
+
+    .btn-gradient {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 16px;
+        padding: 12px 28px;
+        font-weight: 600;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        cursor: pointer;
+    }
+
+    .btn-gradient:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 20px 40px rgba(102, 126, 234, 0.4);
+        background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+    }
+
+    .btn-success-gradient {
+        background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        box-shadow: 0 10px 30px rgba(79, 172, 254, 0.3);
+    }
+
+    .btn-success-gradient:hover {
+        background: linear-gradient(135deg, #3a9bf4 0%, #00d9e4 100%);
+        box-shadow: 0 20px 40px rgba(79, 172, 254, 0.4);
+    }
+
+    .notification {
+        animation: slideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 20px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+    }
+
+    @keyframes slideIn {
+        from {
+            transform: translateY(-100%) scale(0.9);
+            opacity: 0;
+        }
+        to {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+        }
+    }
+
+    .suggestion-item {
+        animation: fadeIn 0.2s ease-out;
+        transition: all 0.2s ease;
+    }
+
+    .suggestion-item:hover {
+        background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+        transform: translateX(8px);
+    }
+
+    .stats-card {
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.7) 100%);
+        backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 24px;
+        padding: 24px;
+        transition: all 0.3s ease;
+        min-width: 140px;
+    }
+
+    .stats-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 25px 50px rgba(0, 0, 0, 0.1);
+    }
+
+    .floating-action-btn {
+        position: fixed;
+        bottom: 32px;
+        right: 32px;
+        width: 64px;
+        height: 64px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 24px;
+        box-shadow: 0 15px 40px rgba(102, 126, 234, 0.4);
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        z-index: 40;
+        border: none;
+    }
+
+    .floating-action-btn:hover {
+        transform: scale(1.1) rotate(90deg);
+        box-shadow: 0 25px 60px rgba(102, 126, 234, 0.6);
+    }
+
+    .action-btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: none;
+        cursor: pointer;
+    }
+
+    .view-btn {
+        background: rgba(56, 178, 172, 0.1);
+        color: #285e61;
+        border: 1px solid rgba(56, 178, 172, 0.2);
+    }
+
+    .view-btn:hover {
+        background: rgba(56, 178, 172, 0.2);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(56, 178, 172, 0.2);
+    }
+
+    .edit-btn {
+        background: rgba(102, 126, 234, 0.1);
+        color: #434190;
+        border: 1px solid rgba(102, 126, 234, 0.2);
+    }
+
+    .edit-btn:hover {
+        background: rgba(102, 126, 234, 0.2);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(102, 126, 234, 0.2);
+    }
+
+    .delete-btn {
+        background: rgba(245, 101, 101, 0.1);
+        color: #9b1c1c;
+        border: 1px solid rgba(245, 101, 101, 0.2);
+    }
+
+    .delete-btn:hover {
+        background: rgba(245, 101, 101, 0.2);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(245, 101, 101, 0.2);
+    }
+
+    select.input-glass {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%234a5568'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 1rem center;
+        background-size: 1em;
+    }
+
+    .relative {
+        position: relative;
+    }
+
+    .absolute {
+        position: absolute;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="databaseApp">
+    <!-- Floating Action Button -->
+    <button id="floatingAddBtn" class="floating-action-btn">
+        <i class="fas fa-plus"></i>
+    </button>
+
+    <!-- Header with Stats -->
+    <div class="mb-8">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+            <div>
+                <h2 class="text-3xl font-bold mb-2 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                    Vehicle Database
+                </h2>
+                <p class="text-gray-600">Manage all detected and registered vehicles</p>
+            </div>
+            <div class="mt-4 md:mt-0 flex gap-4">
+                <div class="stats-card">
+                    <div class="text-2xl font-bold text-blue-600" id="activeCount">0</div>
+                    <div class="text-sm text-gray-600">Active Vehicles</div>
+                </div>
+                <div class="stats-card">
+                    <div class="text-2xl font-bold text-purple-600" id="totalCount">0</div>
+                    <div class="text-sm text-gray-600">Total Vehicles</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters and Search -->
+    <div class="glass-card p-8 mb-8">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-3">Search Plate</label>
+                <div class="relative">
+                    <i class="fas fa-search absolute left-4 top-3 text-gray-400"></i>
+                    <input type="text" id="searchInput" placeholder="Enter plate number..." 
+                           class="input-glass w-full pl-12 p-3">
+                </div>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-3">Status</label>
+                <select id="statusFilter" class="input-glass w-full p-3">
+                    <option value="">All Status</option>
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                    <option value="Suspended">Suspended</option>
+                    <option value="Expired">Expired</option>
+                    <option value="Unknown">Unknown</option>
+                </select>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-3">Date From</label>
+                <div class="relative">
+                    <i class="fas fa-calendar absolute left-4 top-3 text-gray-400"></i>
+                    <input type="date" id="dateFrom" class="input-glass w-full pl-12 p-3">
+                </div>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-3">Date To</label>
+                <div class="relative">
+                    <i class="fas fa-calendar absolute left-4 top-3 text-gray-400"></i>
+                    <input type="date" id="dateTo" class="input-glass w-full pl-12 p-3">
+                </div>
+            </div>
+        </div>
+        
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mt-8 pt-6 border-t border-gray-100">
+            <div class="text-sm text-gray-600 mb-4 md:mb-0">
+                Showing <span class="font-semibold text-blue-600" id="showingCount">0</span> of 
+                <span class="font-semibold text-purple-600" id="filteredCount">0</span> vehicles
+            </div>
+            
+            <div class="flex flex-wrap gap-3">
+                <button id="exportBtn" class="btn-gradient flex items-center gap-2">
+                    <i class="fas fa-download"></i> Export CSV
+                </button>
+                <button id="addVehicleBtn" class="btn-gradient flex items-center gap-2">
+                    <i class="fas fa-plus"></i> Add Vehicle
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vehicles Table -->
+    <div class="glass-card overflow-hidden">
+        <div class="table-container">
+            <table class="min-w-full divide-y divide-gray-100">
+                <thead>
+                    <tr>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-car"></i> Plate Number
+                            </div>
+                        </th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-user"></i> Owner
+                            </div>
+                        </th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-car-side"></i> Vehicle
+                            </div>
+                        </th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-chart-line"></i> Status
+                            </div>
+                        </th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-clock"></i> Last Detected
+                            </div>
+                        </th>
+                        <th class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-cog"></i> Actions
+                            </div>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody id="vehiclesTableBody" class="divide-y divide-gray-100">
+                    <!-- Vehicles will be loaded here -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- No Results Message -->
+        <div id="noResultsMessage" class="hidden px-6 py-16 text-center">
+            <div class="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 mb-6">
+                <i class="fas fa-car text-4xl text-gray-400"></i>
+            </div>
+            <p class="text-xl font-semibold text-gray-700 mb-2">No vehicles found</p>
+            <p class="text-gray-500">Try adjusting your search criteria</p>
+        </div>
+
+        <!-- Pagination -->
+        <div id="paginationContainer" class="bg-gradient-to-r from-gray-50 to-gray-100 px-8 py-6 flex items-center justify-between border-t border-gray-200">
+            <div class="flex-1 flex justify-between sm:hidden">
+                <button id="prevPageMobile" class="pagination-btn relative inline-flex items-center px-4 py-3 text-sm font-medium prev-page-btn">
+                    Previous
+                </button>
+                <button id="nextPageMobile" class="pagination-btn relative inline-flex items-center px-4 py-3 text-sm font-medium ml-3 next-page-btn">
+                    Next
+                </button>
+            </div>
+            <div class="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+                <div>
+                    <p class="text-sm text-gray-700">
+                        Showing <span id="startItem" class="font-semibold">0</span> to 
+                        <span id="endItem" class="font-semibold">0</span> of 
+                        <span id="totalResults" class="font-semibold">0</span> results
+                    </p>
+                </div>
+                <div>
+                    <nav class="relative z-0 inline-flex" aria-label="Pagination">
+                        <button id="prevPage" class="pagination-btn relative inline-flex items-center px-4 py-3 prev-page-btn">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        
+                        <div id="pageNumbers" class="flex mx-2">
+                            <!-- Page numbers will be generated here -->
+                        </div>
+                        
+                        <button id="nextPage" class="pagination-btn relative inline-flex items-center px-4 py-3 next-page-btn">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Vehicle Modal -->
+<div id="vehicleModal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <div class="p-8">
+            <div class="flex items-center justify-between mb-8">
+                <div class="flex items-center gap-4">
+                    <div class="h-12 w-12 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-lg">
+                        <i class="fas fa-car text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 id="modalTitle" class="text-2xl font-bold text-gray-800">Add Vehicle</h3>
+                        <p class="text-gray-500">Vehicle registration details</p>
+                    </div>
+                </div>
+                <button id="closeModalBtn" class="h-10 w-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors">
+                    <i class="fas fa-times text-gray-600"></i>
+                </button>
+            </div>
+            
+            <form id="vehicleForm">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Plate Number -->
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Plate Number *
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-blue-500">
+                                <i class="fas fa-hashtag"></i>
+                            </div>
+                            <input type="text" id="plateNumberInput" name="plate_number" required 
+                                   class="input-glass w-full pl-12 p-3" 
+                                   placeholder="AB-12-CD-1234">
+                        </div>
+                    </div>
+                    
+                    <!-- Owner Information -->
+                    <div class="md:col-span-2 mt-4">
+                        <h4 class="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                            <i class="fas fa-user-circle text-blue-500"></i> Owner Information
+                        </h4>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Owner Name
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-gray-400">
+                                <i class="fas fa-user"></i>
+                            </div>
+                            <input type="text" id="ownerNameInput" name="owner_name"
+                                class="input-glass w-full pl-12 p-3">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Phone Number
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-gray-400">
+                                <i class="fas fa-phone"></i>
+                            </div>
+                            <input type="tel" id="phoneInput" name="phone" 
+                                   class="input-glass w-full pl-12 p-3" 
+                                   placeholder="+1234567890">
+                        </div>
+                    </div>
+                    
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Email
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-gray-400">
+                                <i class="fas fa-envelope"></i>
+                            </div>
+                            <input type="email" id="emailInput" name="email" 
+                                   class="input-glass w-full pl-12 p-3" 
+                                   placeholder="owner@example.com">
+                        </div>
+                    </div>
+                    
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Address
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-gray-400">
+                                <i class="fas fa-map-marker-alt"></i>
+                            </div>
+                            <textarea id="addressInput" name="address" rows="3" 
+                                      class="input-glass w-full pl-12 p-3 resize-none" 
+                                      placeholder="123 Main St, City, Country"></textarea>
+                        </div>
+                    </div>
+                    
+                    <!-- Vehicle Details -->
+                    <div class="md:col-span-2 mt-4">
+                        <h4 class="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                            <i class="fas fa-car text-blue-500"></i> Vehicle Details
+                        </h4>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Vehicle Make
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-gray-400">
+                                <i class="fas fa-industry"></i>
+                            </div>
+                            <input type="text" id="vehicleMakeInput" name="vehicle_make" 
+                                   class="input-glass w-full pl-12 p-3" 
+                                   placeholder="Toyota">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Vehicle Model
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-gray-400">
+                                <i class="fas fa-car-side"></i>
+                            </div>
+                            <input type="text" id="vehicleModelInput" name="vehicle_model" 
+                                   class="input-glass w-full pl-12 p-3" 
+                                   placeholder="Camry">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Year
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-gray-400">
+                                <i class="fas fa-calendar-alt"></i>
+                            </div>
+                            <input type="number" id="yearInput" name="year" min="1900" max="2024"
+                                   class="input-glass w-full pl-12 p-3" 
+                                   placeholder="2023">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Color
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-gray-400">
+                                <i class="fas fa-palette"></i>
+                            </div>
+                            <input type="text" id="colorInput" name="color" 
+                                   class="input-glass w-full pl-12 p-3" 
+                                   placeholder="White">
+                        </div>
+                    </div>
+                    
+                    <!-- Dates -->
+                    <div class="md:col-span-2 mt-4">
+                        <h4 class="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                            <i class="fas fa-calendar-check text-blue-500"></i> Dates
+                        </h4>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Registration Date
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-gray-400">
+                                <i class="fas fa-calendar"></i>
+                            </div>
+                            <input type="date" id="registrationDateInput" name="registration_date" 
+                                   class="input-glass w-full pl-12 p-3">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Insurance Expiry
+                        </label>
+                        <div class="relative">
+                            <div class="absolute left-4 top-3 text-gray-400">
+                                <i class="fas fa-shield-alt"></i>
+                            </div>
+                            <input type="date" id="insuranceExpiryInput" name="insurance_expiry" 
+                                   class="input-glass w-full pl-12 p-3">
+                        </div>
+                    </div>
+                    
+                    <!-- Status -->
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            Status
+                        </label>
+                        <select id="statusInput" name="status" class="input-glass w-full p-3">
+                            <option value="Active">Active</option>
+                            <option value="Inactive">Inactive</option>
+                            <option value="Suspended">Suspended</option>
+                            <option value="Expired">Expired</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="sticky bottom-0 bg-white pt-6 mt-8 border-t border-gray-100 flex justify-between items-center">
+                    <p class="text-xs text-gray-500">
+                        * Required fields must be filled
+                    </p>
+                    <div class="flex gap-3">
+                        <button type="button" id="cancelModalBtn"
+                            class="px-6 py-3 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors">
+                            Cancel
+                        </button>
+                        <button type="submit"
+                            class="btn-gradient px-6 py-3 flex items-center gap-2">
+                            <i class="fas fa-save"></i> Save Vehicle
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Vehicle Details Modal -->
+<div id="detailsModal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <div class="p-8">
+            <div class="flex justify-between items-center mb-8">
+                <div>
+                    <h3 id="detailsTitle" class="text-2xl font-bold text-gray-800">Vehicle Details</h3>
+                    <p class="text-gray-500 mt-1">Complete vehicle information</p>
+                </div>
+                <button id="closeDetailsBtn" class="h-10 w-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-colors">
+                    <i class="fas fa-times text-gray-600"></i>
+                </button>
+            </div>
+            
+            <div id="vehicleDetails" class="space-y-6">
+                <!-- Details will be loaded here -->
+            </div>
+            
+            <div class="mt-8 pt-6 border-t border-gray-100 flex justify-end">
+                <button id="closeDetailsBtn2" class="px-6 py-3 rounded-xl bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Database application state
+const databaseApp = {
+    vehicles: [],
+    filteredVehicles: [],
+    currentPage: 1,
+    pageSize: 10,
+    totalVehicles: 0,
+    editingVehicleId: null,
+    isEditing: false,
+    
+    init() {
+        this.bindEvents();
+        this.loadVehicles();
+        
+        // Check URL parameters for adding a vehicle
+        const urlParams = new URLSearchParams(window.location.search);
+        const addPlate = urlParams.get('add');
+        if (addPlate) {
+            this.showAddVehicleModal(addPlate);
+        }
+    },
+    
+    bindEvents() {
+        // Search and filter inputs
+        document.getElementById('searchInput').addEventListener('input', () => this.searchVehicles());
+        document.getElementById('statusFilter').addEventListener('change', () => this.searchVehicles());
+        document.getElementById('dateFrom').addEventListener('change', () => this.searchVehicles());
+        document.getElementById('dateTo').addEventListener('change', () => this.searchVehicles());
+        
+        // Buttons
+        document.getElementById('exportBtn').addEventListener('click', () => this.exportData());
+        document.getElementById('addVehicleBtn').addEventListener('click', () => this.showAddVehicleModal());
+        document.getElementById('floatingAddBtn').addEventListener('click', () => this.showAddVehicleModal());
+        
+        // Modal buttons
+        document.getElementById('closeModalBtn').addEventListener('click', () => this.closeVehicleModal());
+        document.getElementById('cancelModalBtn').addEventListener('click', () => this.closeVehicleModal());
+        document.getElementById('closeDetailsBtn').addEventListener('click', () => this.closeDetailsModal());
+        document.getElementById('closeDetailsBtn2').addEventListener('click', () => this.closeDetailsModal());
+        
+        // Form submission
+        document.getElementById('vehicleForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            this.saveVehicle();
+        });
+        
+        // Close modal when clicking outside
+        document.getElementById('vehicleModal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('vehicleModal')) {
+                this.closeVehicleModal();
+            }
+        });
+        
+        document.getElementById('detailsModal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('detailsModal')) {
+                this.closeDetailsModal();
+            }
+        });
+        
+        // Close modal with Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                this.closeVehicleModal();
+                this.closeDetailsModal();
+            }
+        });
+    },
+    
+    async loadVehicles() {
+        try {
+            const response = await fetch('/api/vehicles');
+            if (!response.ok) throw new Error('Failed to load vehicles');
+            
+            const data = await response.json();
+            this.vehicles = data.map(vehicle => ({
+                ...vehicle,
+                last_detected: vehicle.last_detected ? new Date(vehicle.last_detected) : null
+            }));
+            
+            this.filteredVehicles = [...this.vehicles];
+            this.totalVehicles = this.vehicles.length;
+            
+            this.renderTable();
+            this.updatePagination();
+            this.updateCounters();
+            this.updateStats();
+            
+        } catch (error) {
+            console.error('Error loading vehicles:', error);
+            this.showNotification('Error loading vehicles', 'error');
+        }
+    },
+    
+    searchVehicles() {
+        const query = document.getElementById('searchInput').value.toLowerCase();
+        const status = document.getElementById('statusFilter').value;
+        const dateFrom = document.getElementById('dateFrom').value;
+        const dateTo = document.getElementById('dateTo').value;
+        
+        this.filteredVehicles = this.vehicles.filter(vehicle => {
+            // Search in multiple fields
+            const matchesSearch = !query || 
+                vehicle.plate_number.toLowerCase().includes(query) ||
+                (vehicle.owner_name && vehicle.owner_name.toLowerCase().includes(query)) ||
+                (vehicle.phone && vehicle.phone.toLowerCase().includes(query)) ||
+                (vehicle.vehicle_make && vehicle.vehicle_make.toLowerCase().includes(query)) ||
+                (vehicle.vehicle_model && vehicle.vehicle_model.toLowerCase().includes(query));
+            
+            const matchesStatus = !status || vehicle.status === status;
+            
+            let matchesDate = true;
+            if (dateFrom || dateTo) {
+                if (!vehicle.last_detected) return false;
+                
+                const vehicleDate = vehicle.last_detected;
+                const fromDate = dateFrom ? new Date(dateFrom) : null;
+                const toDate = dateTo ? new Date(dateTo) : null;
+                
+                if (fromDate && vehicleDate < fromDate) {
+                    matchesDate = false;
+                }
+                if (toDate && vehicleDate > toDate) {
+                    matchesDate = false;
+                }
+            }
+            
+            return matchesSearch && matchesStatus && matchesDate;
+        });
+        
+        this.currentPage = 1;
+        this.renderTable();
+        this.updatePagination();
+        this.updateCounters();
+    },
+    
+    renderTable() {
+        const tableBody = document.getElementById('vehiclesTableBody');
+        const noResultsMessage = document.getElementById('noResultsMessage');
+        
+        if (this.filteredVehicles.length === 0) {
+            tableBody.innerHTML = '';
+            noResultsMessage.classList.remove('hidden');
+            return;
+        }
+        
+        noResultsMessage.classList.add('hidden');
+        
+        const start = (this.currentPage - 1) * this.pageSize;
+        const end = start + this.pageSize;
+        const paginatedVehicles = this.filteredVehicles.slice(start, end);
+        
+        let html = '';
+        
+        paginatedVehicles.forEach(vehicle => {
+            const statusClass = this.getStatusClass(vehicle.status);
+            const statusIcon = this.getStatusIcon(vehicle.status);
+            const lastDetected = vehicle.last_detected ? this.formatDate(vehicle.last_detected) : 'Never';
+            const lastDetectedTime = vehicle.last_detected ? this.formatTime(vehicle.last_detected) : '';
+            
+            html += `
+                <tr class="vehicle-row">
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <div class="flex-shrink-0 h-12 w-12 rounded-2xl bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center shadow">
+                                <i class="fas fa-car text-blue-600"></i>
+                            </div>
+                            <div class="ml-4">
+                                <div class="text-sm font-semibold text-gray-900">${vehicle.plate_number}</div>
+                                <div class="text-xs text-gray-500 mt-1">
+                                    <i class="fas fa-clock mr-1"></i> ${lastDetected}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm font-semibold text-gray-900">${vehicle.owner_name || 'Unknown'}</div>
+                        <div class="text-xs text-gray-500 mt-1">
+                            <i class="fas fa-phone mr-1"></i> ${vehicle.phone || 'N/A'}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm font-semibold text-gray-900">
+                            ${vehicle.vehicle_make || ''} ${vehicle.vehicle_make && vehicle.vehicle_model ? ' ' : ''}${vehicle.vehicle_model || ''}
+                        </div>
+                        <div class="text-xs text-gray-500 mt-1">
+                            <i class="fas fa-palette mr-1"></i> ${vehicle.color || 'N/A'}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="status-badge ${statusClass}">
+                            <i class="fas ${statusIcon} mr-2"></i>
+                            ${vehicle.status || 'Unknown'}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm text-gray-900">${lastDetected}</div>
+                        <div class="text-xs text-gray-500 mt-1">${lastDetectedTime}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex space-x-2">
+                            <button class="action-btn view-btn view-details-btn"
+                                    data-plate="${vehicle.plate_number}"
+                                    title="View Details">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="action-btn edit-btn edit-vehicle-btn"
+                                    data-plate="${vehicle.plate_number}"
+                                    title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="action-btn delete-btn delete-vehicle-btn"
+                                    data-plate="${vehicle.plate_number}"
+                                    title="Delete">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        });
+        
+        tableBody.innerHTML = html;
+        
+        // Add event listeners to action buttons
+        document.querySelectorAll('.view-details-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.viewVehicleDetails(btn.dataset.plate));
+        });
+        
+        document.querySelectorAll('.edit-vehicle-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.editVehicle(btn.dataset.plate));
+        });
+        
+        document.querySelectorAll('.delete-vehicle-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.deleteVehicle(btn.dataset.plate));
+        });
+    },
+    
+    updatePagination() {
+        const totalPages = Math.ceil(this.filteredVehicles.length / this.pageSize);
+        
+        // Update pagination buttons state
+        const prevBtns = document.querySelectorAll('.prev-page-btn');
+        const nextBtns = document.querySelectorAll('.next-page-btn');
+        
+        const isFirstPage = this.currentPage === 1;
+        const isLastPage = this.currentPage >= totalPages || this.filteredVehicles.length === 0;
+        
+        prevBtns.forEach(btn => {
+            btn.disabled = isFirstPage;
+            btn.classList.toggle('disabled', isFirstPage);
+        });
+        
+        nextBtns.forEach(btn => {
+            btn.disabled = isLastPage;
+            btn.classList.toggle('disabled', isLastPage);
+        });
+        
+        // Update pagination numbers
+        const pageNumbersContainer = document.getElementById('pageNumbers');
+        const pages = this.getPages(totalPages);
+        
+        let pageNumbersHtml = '';
+        pages.forEach(page => {
+            if (page === '...') {
+                pageNumbersHtml += `
+                    <span class="relative inline-flex items-center px-4 py-3 text-sm font-medium text-gray-500">
+                        ...
+                    </span>
+                `;
+            } else {
+                const isCurrent = page === this.currentPage;
+                pageNumbersHtml += `
+                    <button class="pagination-btn page-number-btn relative inline-flex items-center px-4 py-3 text-sm font-medium ${
+                        isCurrent ? 'bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg' : 'text-gray-700'
+                    }"
+                            data-page="${page}">
+                        ${page}
+                    </button>
+                `;
+            }
+        });
+        
+        pageNumbersContainer.innerHTML = pageNumbersHtml;
+        
+        // Add event listeners to page number buttons
+        document.querySelectorAll('.page-number-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this.currentPage = parseInt(btn.dataset.page);
+                this.renderTable();
+                this.updatePagination();
+                this.updateCounters();
+            });
+        });
+        
+        // Add event listeners to prev/next buttons
+        document.querySelectorAll('.prev-page-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!btn.disabled) {
+                    this.currentPage--;
+                    this.renderTable();
+                    this.updatePagination();
+                    this.updateCounters();
+                }
+            });
+        });
+        
+        document.querySelectorAll('.next-page-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!btn.disabled) {
+                    this.currentPage++;
+                    this.renderTable();
+                    this.updatePagination();
+                    this.updateCounters();
+                }
+            });
+        });
+    },
+    
+    getPages(totalPages) {
+        const pages = [];
+        
+        if (totalPages <= 5) {
+            for (let i = 1; i <= totalPages; i++) {
+                pages.push(i);
+            }
+        } else {
+            pages.push(1);
+            
+            if (this.currentPage > 3) pages.push('...');
+            
+            const start = Math.max(2, this.currentPage - 1);
+            const end = Math.min(totalPages - 1, this.currentPage + 1);
+            
+            for (let i = start; i <= end; i++) {
+                pages.push(i);
+            }
+            
+            if (this.currentPage < totalPages - 2) pages.push('...');
+            pages.push(totalPages);
+        }
+        
+        return pages;
+    },
+    
+    updateCounters() {
+        const startItem = this.filteredVehicles.length === 0 ? 0 : ((this.currentPage - 1) * this.pageSize) + 1;
+        const endItem = Math.min(this.currentPage * this.pageSize, this.filteredVehicles.length);
+        
+        document.getElementById('showingCount').textContent = endItem - startItem + 1;
+        document.getElementById('filteredCount').textContent = this.filteredVehicles.length;
+        document.getElementById('startItem').textContent = startItem;
+        document.getElementById('endItem').textContent = endItem;
+        document.getElementById('totalResults').textContent = this.filteredVehicles.length;
+    },
+    
+    updateStats() {
+        const activeVehicles = this.vehicles.filter(v => v.status === 'Active').length;
+        document.getElementById('activeCount').textContent = activeVehicles;
+        document.getElementById('totalCount').textContent = this.vehicles.length;
+    },
+    
+    getStatusClass(status) {
+        switch(status) {
+            case 'Active': return 'status-active';
+            case 'Inactive': return 'status-inactive';
+            case 'Suspended': return 'status-suspended';
+            case 'Expired': return 'status-expired';
+            case 'Unknown': return 'status-unknown';
+            default: return 'status-unknown';
+        }
+    },
+    
+    getStatusIcon(status) {
+        switch(status) {
+            case 'Active': return 'fa-check-circle';
+            case 'Inactive': return 'fa-pause-circle';
+            case 'Suspended': return 'fa-ban';
+            case 'Expired': return 'fa-calendar-times';
+            case 'Unknown': return 'fa-question-circle';
+            default: return 'fa-question-circle';
+        }
+    },
+    
+    formatDate(date) {
+        if (!date) return 'Never';
+        return date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
+        });
+    },
+    
+    formatTime(date) {
+        if (!date) return '';
+        return date.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    },
+    
+    async viewVehicleDetails(plateNumber) {
+        try {
+            const response = await fetch(`/api/vehicle/${plateNumber}`);
+            if (!response.ok) throw new Error('Vehicle not found');
+            
+            const vehicle = await response.json();
+            this.showVehicleDetailsModal(vehicle);
+        } catch (error) {
+            console.error('Error loading vehicle details:', error);
+            this.showNotification('Error loading vehicle details', 'error');
+        }
+    },
+    
+    showVehicleDetailsModal(vehicle) {
+    const detailsElement = document.getElementById('vehicleDetails');
+    const titleElement = document.getElementById('detailsTitle');
+
+    const isKnown = !!vehicle.owner_name || !!vehicle.vehicle_make;
+
+    titleElement.textContent = isKnown
+        ? `Vehicle Details - ${vehicle.plate_number}`
+        : `Unknown Vehicle - ${vehicle.plate_number}`;
+
+    const registrationDate = vehicle.registration_date
+        ? new Date(vehicle.registration_date).toLocaleDateString()
+        : 'N/A';
+
+    const insuranceExpiry = vehicle.insurance_expiry
+        ? new Date(vehicle.insurance_expiry).toLocaleDateString()
+        : 'N/A';
+
+    const createdDate = vehicle.created_at
+        ? new Date(vehicle.created_at).toLocaleString()
+        : 'N/A';
+
+    const updatedDate = vehicle.updated_at
+        ? new Date(vehicle.updated_at).toLocaleString()
+        : 'N/A';
+
+    const detectedAt = vehicle.timestamp
+        ? new Date(vehicle.timestamp).toLocaleString()
+        : 'N/A';
+
+    detailsElement.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+            <!-- Plate / Detection Info -->
+            <div class="glass-card p-6">
+                <h4 class="font-semibold text-blue-600 mb-4 flex items-center gap-2">
+                    <i class="fas fa-hashtag"></i> Plate Information
+                </h4>
+                <div class="space-y-3">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Plate Number:</span>
+                        <span class="font-semibold">${vehicle.plate_number}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Status:</span>
+                        <span class="status-badge ${this.getStatusClass(vehicle.status || 'Unknown')}">
+                            ${vehicle.status || 'Unknown'}
+                        </span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Detected At:</span>
+                        <span class="font-semibold">${detectedAt}</span>
+                    </div>
+                    ${vehicle.confidence !== undefined ? `
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Confidence:</span>
+                        <span class="font-semibold">${(vehicle.confidence * 100).toFixed(1)}%</span>
+                    </div>` : ''}
+                </div>
+            </div>
+
+            <!-- Owner Info (ONLY if KnownVehicle) -->
+            ${isKnown ? `
+            <div class="glass-card p-6">
+                <h4 class="font-semibold text-green-600 mb-4 flex items-center gap-2">
+                    <i class="fas fa-user-circle"></i> Owner Information
+                </h4>
+                <div class="space-y-3">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Name:</span>
+                        <span class="font-semibold">${vehicle.owner_name || 'N/A'}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Phone:</span>
+                        <span class="font-semibold">${vehicle.phone || 'N/A'}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Email:</span>
+                        <span class="font-semibold">${vehicle.email || 'N/A'}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Address:</span>
+                        <span class="font-semibold text-right">${vehicle.address || 'N/A'}</span>
+                    </div>
+                </div>
+            </div>
+            ` : ''}
+
+            <!-- Vehicle Info -->
+            <div class="glass-card p-6">
+                <h4 class="font-semibold text-yellow-600 mb-4 flex items-center gap-2">
+                    <i class="fas fa-car-side"></i> Vehicle Information
+                </h4>
+                <div class="space-y-3">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Make:</span>
+                        <span class="font-semibold">${vehicle.vehicle_make || 'N/A'}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Model:</span>
+                        <span class="font-semibold">${vehicle.vehicle_model || 'N/A'}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Year:</span>
+                        <span class="font-semibold">${vehicle.year || 'N/A'}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Color:</span>
+                        <span class="font-semibold">${vehicle.color || 'N/A'}</span>
+                    </div>
+                    ${vehicle.vehicle_type ? `
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Type:</span>
+                        <span class="font-semibold">${vehicle.vehicle_type}</span>
+                    </div>` : ''}
+                </div>
+            </div>
+
+            <!-- System Info -->
+            <div class="glass-card p-6">
+                <h4 class="font-semibold text-purple-600 mb-4 flex items-center gap-2">
+                    <i class="fas fa-database"></i> System Information
+                </h4>
+                <div class="space-y-3">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Registration Date:</span>
+                        <span class="font-semibold">${registrationDate}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Insurance Expiry:</span>
+                        <span class="font-semibold">${insuranceExpiry}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Created At:</span>
+                        <span class="font-semibold">${createdDate}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Updated At:</span>
+                        <span class="font-semibold">${updatedDate}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Database ID:</span>
+                        <span class="font-semibold">${vehicle.id || 'N/A'}</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    `;
+
+    document.getElementById('detailsModal').classList.remove('hidden');
+}
+,
+    
+    async editVehicle(plateNumber) {
+        try {
+            const response = await fetch(`/api/vehicle/${plateNumber}`);
+            if (!response.ok) throw new Error('Vehicle not found');
+            
+            const vehicle = await response.json();
+            this.isEditing = true;
+            this.editingVehicleId = plateNumber;
+            
+            this.showVehicleModal();
+            this.fillVehicleForm(vehicle);
+            
+            document.getElementById('modalTitle').textContent = `Edit Vehicle - ${plateNumber}`;
+        } catch (error) {
+            console.error('Error loading vehicle for edit:', error);
+            this.showNotification('Error loading vehicle for editing', 'error');
+        }
+    },
+    
+    fillVehicleForm(vehicle) {
+        const form = document.getElementById('vehicleForm');
+        
+        // Format dates for input fields (YYYY-MM-DD)
+        if (vehicle.registration_date) {
+            const regDate = new Date(vehicle.registration_date);
+            vehicle.registration_date = regDate.toISOString().split('T')[0];
+        }
+        
+        if (vehicle.insurance_expiry) {
+            const insDate = new Date(vehicle.insurance_expiry);
+            vehicle.insurance_expiry = insDate.toISOString().split('T')[0];
+        }
+        
+        // Fill all form fields
+        Object.keys(vehicle).forEach(key => {
+            const input = form.querySelector(`[name="${key}"]`);
+            if (input && vehicle[key] !== null && vehicle[key] !== undefined) {
+                input.value = vehicle[key];
+            }
+        });
+    },
+    
+    async deleteVehicle(plateNumber) {
+        if (!confirm(`Are you sure you want to delete vehicle ${plateNumber}? This action cannot be undone.`)) {
+            return;
+        }
+        
+        try {
+            const response = await fetch(`/api/vehicle/${plateNumber}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+            
+            if (response.ok) {
+                await this.loadVehicles();
+                this.showNotification('Vehicle deleted successfully', 'success');
+            } else {
+                throw new Error('Failed to delete vehicle');
+            }
+        } catch (error) {
+            console.error('Error deleting vehicle:', error);
+            this.showNotification('Error deleting vehicle', 'error');
+        }
+    },
+    
+    async saveVehicle() {
+        const form = document.getElementById('vehicleForm');
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData.entries());
+        
+        // Clean up empty strings
+        Object.keys(data).forEach(key => {
+            if (data[key] === '') {
+                data[key] = null;
+            }
+        });
+        
+        try {
+            const url = this.isEditing ? 
+                `/api/vehicle/${this.editingVehicleId}` : 
+                '/api/vehicle';
+            
+            const method = this.isEditing ? 'PUT' : 'POST';
+            
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
+            });
+            
+            if (response.ok) {
+                await this.loadVehicles();
+                this.closeVehicleModal();
+                this.showNotification(
+                    this.isEditing ? 'Vehicle updated successfully' : 'Vehicle added successfully',
+                    'success'
+                );
+            } else {
+                const errorData = await response.json();
+                throw new Error(errorData.error || 'Failed to save vehicle');
+            }
+        } catch (error) {
+            console.error('Error saving vehicle:', error);
+            this.showNotification(error.message, 'error');
+        }
+    },
+    
+    async exportData() {
+        try {
+            const response = await fetch('/api/export/vehicles');
+            if (!response.ok) throw new Error('Failed to export data');
+            
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `vehicles-export-${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            
+            this.showNotification('Export started successfully', 'success');
+        } catch (error) {
+            console.error('Error exporting data:', error);
+            this.showNotification('Error exporting data', 'error');
+        }
+    },
+    
+    showVehicleModal(plateNumber = '') {
+        const form = document.getElementById('vehicleForm');
+        form.reset();
+        
+        if (plateNumber) {
+            document.getElementById('plateNumberInput').value = plateNumber;
+        }
+        
+        document.getElementById('modalTitle').textContent = this.isEditing ? 'Edit Vehicle' : 'Add Vehicle';
+        document.getElementById('vehicleModal').classList.remove('hidden');
+    },
+    
+    showAddVehicleModal(plateNumber = '') {
+        this.isEditing = false;
+        this.editingVehicleId = null;
+        const form = document.getElementById('vehicleForm');
+        form.reset();
+        
+        if (plateNumber) {
+            document.getElementById('plateNumberInput').value = plateNumber;
+        }
+        
+        document.getElementById('modalTitle').textContent = 'Add Vehicle';
+        document.getElementById('vehicleModal').classList.remove('hidden');
+    },
+    
+    closeVehicleModal() {
+        document.getElementById('vehicleModal').classList.add('hidden');
+        
+        // Reset form and editing state
+        document.getElementById('vehicleForm').reset();
+        this.isEditing = false;
+        this.editingVehicleId = null;
+    },
+    
+    closeDetailsModal() {
+        document.getElementById('detailsModal').classList.add('hidden');
+    },
+    
+    showNotification(message, type = 'info') {
+        // Remove any existing notifications
+        const existingNotifications = document.querySelectorAll('.notification');
+        existingNotifications.forEach(notification => notification.remove());
+        
+        // Create notification element
+        const notification = document.createElement('div');
+        notification.className = `notification fixed top-6 right-6 px-6 py-4 rounded-2xl z-50`;
+        
+        // Set background gradient based on type
+        switch(type) {
+            case 'success':
+                notification.className += ' bg-gradient-to-r from-green-500 to-emerald-600';
+                break;
+            case 'error':
+                notification.className += ' bg-gradient-to-r from-red-500 to-rose-600';
+                break;
+            case 'warning':
+                notification.className += ' bg-gradient-to-r from-yellow-500 to-amber-600';
+                break;
+            default:
+                notification.className += ' bg-gradient-to-r from-blue-500 to-purple-600';
+        }
+        
+        notification.innerHTML = `
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-full bg-white/20 flex items-center justify-center">
+                    <i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : type === 'warning' ? 'fa-exclamation-triangle' : 'fa-info-circle'} text-white"></i>
+                </div>
+                <div>
+                    <p class="text-white font-medium">${message}</p>
+                    <p class="text-white/80 text-sm mt-1">${new Date().toLocaleTimeString()}</p>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(notification);
+        
+        // Auto remove after 4 seconds
+        setTimeout(() => {
+            notification.classList.add('opacity-0', 'translate-x-10');
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 300);
+        }, 4000);
+    }
+};
+
+// Initialize the application
+document.addEventListener('DOMContentLoaded', () => {
+    databaseApp.init();
+});
+</script>
+{% endblock %}
